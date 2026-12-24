@@ -84,9 +84,9 @@ const TEMPLATE_DEFAULTS = Object.freeze({
     'If you did not initiate this request, please contact our support team immediately.',
     
   UTILITY_TEMPLATE_MSG:
-'Hi {{1}}, thanks for speaking with us today!'+
-'Your Bajaj Life policy {{Policy Number ending 4827}}:'+
-'Premium: {{24850}}'+
+'Hi {{1}},\n'+
+'Your Bajaj Life policy 007:\n'+
+'Premium: 0rs\n'+
 'Due: {{2}}'+
 'Your cover stays active till 27 Jan 2027.' +
 'Tap Pay Premium to renew.' +
