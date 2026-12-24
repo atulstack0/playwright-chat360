@@ -51,12 +51,20 @@ async function performValidLogin(page) {
 async function ensureLoggedIn(page) {
   await page.goto(`${getBaseUrl()}/home`, { waitUntil: 'load' });
   // The SPA redirects asynchronously – give it a moment to settle on either /login or the app
-  await page.waitForURL(/login|auth|home|campaign|live-chats/, { timeout: 15_000 }).catch(() => {});
+  await page.waitForURL(/login|auth|home|bots|dashboard|campaign|live-chats/, { timeout: 15_000 }).catch(() => {});
   if (/login|auth/.test(page.url())) {
     logger.info('User not logged in, performing login...');
     await performValidLogin(page);
   } else {
-    logger.info('User already logged in, proceeding with test...');
+    // Some accounts do not have permission for /home and land on an "Access Restricted" page;
+    // navigate to the accessible landing route (/bots) so the navigation sidebar is available.
+    const restricted = page.locator("xpath=//*[contains(text(),'Access Restricted')]").first();
+    if (await restricted.waitFor({ state: 'visible', timeout: 2_000 }).then(() => true).catch(() => false)) {
+      logger.info('/home is restricted for this account – navigating to /bots');
+      await page.goto(`${getBaseUrl()}/bots`, { waitUntil: 'load' });
+    } else {
+      logger.info('User already logged in, proceeding with test...');
+    }
   }
 }
 

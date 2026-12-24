@@ -11,9 +11,9 @@
  *     `getConfigProperty('staging.url')` works exactly like the Java version.
  *   • `data.properties` values are resolved, in this order, from
  *        1. process.env  (key upper-cased, non-alphanumerics -> "_")
- *        2. a properties file referenced by DATA_FILE (parity with -Ddata.file)
+ *        2. a properties file referenced by DATA_FILE (default: C:\data.properties)
  *        3. the optional default passed to getDataProperty()
- *     which lets the same suite run locally (.env) and in CI (secrets).
+ *     which lets the same suite run locally (.env / C:\data.properties) and in CI (secrets).
  */
 const fs = require('fs');
 const path = require('path');
@@ -63,8 +63,8 @@ const CONFIG_PROPERTIES = Object.freeze({
   // NOTE: 918799952622 / 270636346143998 is NOT supported for live-chat room creation (kept out on purpose)
   'production.chat360.sales.business.number': '917391067152',
   'production.chat360.sales.phone.number.id': '834005839794706',
-  'production.chat360.atul.business.number': '917391074276',
-  'production.chat360.atul.phone.number.id': '964980146690017',
+  'production.chat360.atul.business.number': '917391074278',
+  'production.chat360.atul.phone.number.id': '928669526994243',
   'production.chat360.my_whatsapp_contact_name': ' Atul Patil',
   'production.chat360.sales.agent.name': ' Atul the agent',
   'production.chat360.atul.agent.name': ' PROD Agent Atul',
@@ -96,15 +96,18 @@ function getConfigProperty(key) {
 }
 
 // ── data.properties handling ────────────────────────────────────────────────
+const DEFAULT_DATA_FILE = 'C:\\data.properties';
+let loadedDataFile = null;
 let fileProps = null;
 function loadDataFile() {
-  if (fileProps) return fileProps;
+  const file = process.env.DATA_FILE || DEFAULT_DATA_FILE;
+  if (fileProps && loadedDataFile === file) return fileProps;
+  loadedDataFile = file;
   fileProps = {};
-  const file = process.env.DATA_FILE;
   if (file && fs.existsSync(file)) {
     for (const raw of fs.readFileSync(file, 'utf8').split(/\r?\n/)) {
       const line = raw.trim();
-      if (!line || line.startsWith('#') || !line.includes('=')) continue;
+      if (!line || line.startsWith('#') || line.startsWith('!') || !line.includes('=')) continue;
       const idx = line.indexOf('=');
       fileProps[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
     }
@@ -149,6 +152,7 @@ function getBaseUrl() {
 
 module.exports = {
   CONFIG_PROPERTIES,
+  DEFAULT_DATA_FILE,
   getCurrentEnvironment,
   getConfigProperty,
   getDataProperty,

@@ -25,8 +25,8 @@ const campaignData = {
     ['country_code', 'County code'],
     ['whatsapp_number', 'phone'],
     ['link', 'link'],
-    ['UserName', 'first_name'],
-    ['UserEmail', 'Tags'],
+    ['username', 'first_name'],
+    ['env', 'Tags'],
   ],
 };
 

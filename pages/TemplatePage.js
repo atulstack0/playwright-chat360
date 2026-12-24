@@ -12,8 +12,8 @@ const executionLogger = require('../utils/execution-logger');
 const logger = require('../utils/logger');
 
 const SELECT_DROPDOWN = "//div[contains(@class, 'mantine-Select-dropdown')]";
-const STATUS_CELL = "(//td[@role='cell'])[4]/span[1]/div[1]/span[1]";
-const REFRESH_STATUS_BTN = "(//td[@role='cell'])[5]/span[1]/div[1]/button[2]";
+const STATUS_CELL = "(//tbody[@role='rowgroup']//tr[1]//td[@role='cell'])[7]//span";
+const REFRESH_STATUS_BTN = "(//tbody[@role='rowgroup']//tr[1]//td[@role='cell'])[8]//button[2]";
 
 class TemplatePage extends BasePage {
   constructor(page) {
@@ -56,7 +56,7 @@ class TemplatePage extends BasePage {
     this.bodyParamIndex1Input = this.el("//input[@placeholder='Index 1']");
     this.buttonParamIndex1Input = this.el("//input[@name='buttonParams.0.param']");
     this.nextButton = this.el("//span[normalize-space()='Next'] | //button[@type='submit']");
-    this.previewText = this.el("(//p[@dir='ltr'])[1]");
+    this.previewText = this.el("(//p[contains(.,'{{1}}') or @dir='ltr'])[1]");
     this.saveSubmitButton = this.el("(//span[normalize-space()='Save & Submit'])[1]");
     this.templateSearchInput = this.el("//input[@placeholder='Type to search...']");
   }
@@ -215,8 +215,8 @@ class TemplatePage extends BasePage {
       `Template name mismatch! Expected to contain: [${this.templateName}] but found: [${templateNameText}]`,
     ).toContain(this.templateName);
 
-    const categoryName = await this.getText(await this.waitForPresent("(//td[@role='cell'])[2]/span[1]/div[1]"));
-    const businessNumber = await this.getText(await this.waitForPresent("(//td[@role='cell'])[3]/span"));
+    const categoryName = await this.getText(await this.waitForPresent("(//tbody[@role='rowgroup']//tr[1]//td[@role='cell'])[2]"));
+    const businessNumber = await this.getText(await this.waitForPresent("(//tbody[@role='rowgroup']//tr[1]//td[@role='cell'])[5]"));
     const status = await this.getText(await this.waitForPresent(STATUS_CELL));
     logger.info('Category: {} | Business number: {} | Approval status: {}', categoryName, businessNumber, status);
 
@@ -290,18 +290,16 @@ class TemplatePage extends BasePage {
     }
 
     const inputField = this.businessNumberInput;
+    await this.waitForClickable(inputField, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
     await this.safeClick(inputField);
-    await inputField.press('Control+A');
-    await inputField.press('Delete');
-    await inputField.pressSequentially(businessNumber);
-
-    const option = this.el(`${SELECT_DROPDOWN}//div[contains(text(), '${businessNumber}')]`);
-    try {
-      await this.waitForClickable(option, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
-      await this.safeClick(option);
-    } catch (_) {
-      await inputField.press('ArrowDown');
-      await inputField.press('Enter');
+    const optionByNumber = this.el(`${SELECT_DROPDOWN}//div[contains(text(), '${businessNumber}')]`);
+    const foundByNumber = await optionByNumber.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false);
+    if (foundByNumber) {
+      await this.safeClick(optionByNumber);
+    } else {
+      const firstOption = this.el(`${SELECT_DROPDOWN}//*[@role='option']`);
+      await this.waitForClickable(firstOption, TIMEOUTS.MEDIUM_WAIT);
+      await this.safeClick(firstOption);
     }
     logger.info('Business number selected: {}', businessNumber);
   }
@@ -405,13 +403,17 @@ class TemplatePage extends BasePage {
     logger.info('Successfully filled template text area for {} template', templateType);
   }
 
-  /** Select-all + delete, then type `text` into a contenteditable element (newlines become Enter presses). */
+  /** Select-all + delete, then insert `text` into a contenteditable element (fast & reliable for Tiptap/ProseMirror). */
   async replaceEditableText(target, text) {
     const locator = this.loc(target);
     await locator.click();
     await locator.press('Control+A');
     await locator.press('Delete');
-    await locator.pressSequentially(text.replace(/\r\n/g, '\n'));
+    const lines = text.replace(/\r\n/g, '\n').split('\n');
+    for (let i = 0; i < lines.length; i += 1) {
+      if (lines[i]) await this.page.keyboard.insertText(lines[i]);
+      if (i < lines.length - 1) await this.page.keyboard.press('Enter');
+    }
   }
 
   logTemplateCreation() {

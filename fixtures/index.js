@@ -137,23 +137,24 @@ function useSharedPage({ contextOptions = {}, tracing = true } = {}) {
     session.context.setDefaultTimeout(use.actionTimeout || 20_000);
     session.context.setDefaultNavigationTimeout(use.navigationTimeout || 60_000);
     if (tracing) {
-      // Contexts created through the `browser` fixture may already be instrumented by the project-level
-      // `trace` option. Take ownership of tracing so per-test chunks (and their file names) are deterministic.
-      const options = { screenshots: true, snapshots: true, sources: true };
-      try {
-        await session.context.tracing.start(options);
-      } catch (error) {
-        if (!/already been started|already started/i.test(error.message)) throw error;
-        await session.context.tracing.stop().catch(() => {});
-        await session.context.tracing.start(options);
+      // Playwright's project-level `trace` option auto-instruments contexts created via the `browser`
+      // fixture. Only manage manual chunks when project-level tracing isn't already active, otherwise
+      // teardown throws "Must start tracing before stopping".
+      const projectTrace = use.trace;
+      const autoTraced = Boolean(projectTrace && projectTrace !== 'off');
+      session._manualTracing = !autoTraced;
+      if (session._manualTracing) {
+        await session.context.tracing.start({ screenshots: true, snapshots: true, sources: true });
       }
+    } else {
+      session._manualTracing = false;
     }
     session.page = await session.context.newPage();
     logger.info('Shared browser session started for worker {}', testInfo.workerIndex);
   });
 
   test.beforeEach(async ({}, testInfo) => {
-    if (tracing && session.context) await session.context.tracing.startChunk({ title: testInfo.title });
+    if (session._manualTracing && session.context) await session.context.tracing.startChunk({ title: testInfo.title });
   });
 
   test.afterEach(async ({}, testInfo) => {
@@ -174,7 +175,7 @@ function useSharedPage({ contextOptions = {}, tracing = true } = {}) {
       }
     }
 
-    if (tracing) {
+    if (session._manualTracing) {
       if (failed) {
         const tracePath = testInfo.outputPath('trace.zip');
         await session.context.tracing.stopChunk({ path: tracePath }).catch(() => {});
@@ -187,7 +188,7 @@ function useSharedPage({ contextOptions = {}, tracing = true } = {}) {
 
   test.afterAll(async () => {
     if (session.context) {
-      await session.context.tracing.stop().catch(() => {});
+      if (session._manualTracing) await session.context.tracing.stop().catch(() => {});
       await session.context.close().catch(() => {});
       session.context = null;
       session.page = null;

@@ -71,18 +71,21 @@ class LoginPage extends BasePage {
 
   /**
    * Returns the toast text if one appears (error cases), otherwise "Login Successful" when the app
-   * redirected to /home. Races both signals so a successful login returns immediately instead of
-   * always burning the 10 s Selenium wait.
+   * redirected to an authenticated page (/home, /bots, etc.). Races both signals so a successful
+   * login returns immediately instead of always burning the 10 s Selenium wait.
    */
   async getLoginStatus() {
     const timeout = TIMEOUTS.MEDIUM_WAIT;
+    const authenticatedUrlPattern = /\/(home|bots|dashboard|campaign|live-chats)/;
     const outcome = await Promise.any([
       this.notificationDescription.waitFor({ state: 'visible', timeout }).then(() => 'toast'),
-      this.page.waitForURL(/home/, { timeout }).then(() => 'home'),
+      this.page.waitForURL(authenticatedUrlPattern, { timeout }).then(() => 'authenticated'),
     ]).catch(() => null);
 
     if (outcome === 'toast') return this.getText(this.notificationDescription);
-    if (outcome === 'home' || this.page.url().includes('home')) return FrameworkConstants.LOGIN_SUCCESS_MSG;
+    if (outcome === 'authenticated' || authenticatedUrlPattern.test(this.page.url())) {
+      return FrameworkConstants.LOGIN_SUCCESS_MSG;
+    }
     return 'Login Failed: No error message found and did not redirect to dashboard.';
   }
 

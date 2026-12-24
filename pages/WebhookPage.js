@@ -3,6 +3,7 @@
  * WebhookPage – port of `io.chat360.pages.WebhookPage` + the inline steps of WebhookTest.
  * Settings → Webhooks: create (with event selection), test-fire, save, delete.
  */
+const { expect } = require('@playwright/test');
 const { BasePage } = require('./BasePage');
 const { TIMEOUTS } = require('../config/constants');
 const logger = require('../utils/logger');
@@ -16,9 +17,11 @@ class WebhookPage extends BasePage {
     this.addWebhookButton = "(//button[normalize-space()='Add new webhook'])[1]";
     this.nameInput = "(//input[@name='name'])[1]";
     this.urlInput = "(//input[@name='url'])[1]";
-    this.eventsDropdown = "//div[@class='w-full']//div[@class='pt-4']";
+    // Event* is a react-select multi-select backed by hidden <input name="event">.
+    this.eventsDropdown = "//input[@name='event']/ancestor::div[contains(@class,'container')][1]//input[@type='text']";
+    this.eventOptions = "div[id^='react-select-'][id*='-option-']";
     this.testButton = "(//button[normalize-space()='Test'])[1]";
-    this.testButtonVisibleAgain = "//button[@data-testid='button' and text()='Test']";
+    this.testButtonVisibleAgain = "(//button[normalize-space()='Test'])[1]";
     this.saveButton = "(//button[normalize-space()='Save'])[1]";
     this.confirmYesButton = "(//button[normalize-space()='Yes'])[1]";
   }
@@ -36,6 +39,13 @@ class WebhookPage extends BasePage {
     await this.clickWithJS(this.settingsLink);
     logger.info('Opening Webhooks settings...');
     await this.clickWithJS(this.webhooksLink);
+    await this.waitForVisible(this.addWebhookButton, TIMEOUTS.LONG_WAIT);
+    // Wait for skeleton placeholders to finish loading if table rows are rendered
+    await this.page
+      .locator("[class*='Skeleton_skeleton']")
+      .first()
+      .waitFor({ state: 'hidden', timeout: TIMEOUTS.MEDIUM_WAIT })
+      .catch(() => {});
   }
 
   async isListed(name) {
@@ -66,26 +76,40 @@ class WebhookPage extends BasePage {
   }
 
   /**
-   * Opens the multi-select and picks `count` events by walking the list upwards from the bottom
-   * (ARROW_UP + ENTER × count) exactly like the Selenium test.
+   * Opens the Event* react-select dropdown and picks `count` events that emit test payloads.
+   * NOTE: On production, 'Template CTA Link Click', 'Template Failed Events', and 'Group *' events
+   * currently do not emit payloads when clicking "Test" (reported as an application-level gap).
    */
   async selectEvents(count) {
     logger.info('Opening Events dropdown...');
-    await this.clickWithJS(this.eventsDropdown);
-    for (let i = 1; i <= count; i += 1) {
-      logger.info('Selecting event option via ARROW_UP + ENTER (iteration {})...', i);
-      await this.page.keyboard.press('ArrowUp');
-      await this.page.waitForTimeout(300); // let the Mantine list move its highlight
-      await this.page.keyboard.press('Enter');
-      await this.page.waitForTimeout(300);
+    const input = await this.waitForPresent(this.eventsDropdown);
+    const unsupportedTestEvents = new Set(['Template CTA Link Click', 'Template Failed Events']);
+    let selected = 0;
+    let skipIndex = 0;
+    while (selected < count) {
+      const options = this.all(this.eventOptions);
+      if ((await options.count()) === 0) {
+        await input.click({ force: true });
+        await options.first().waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT });
+      }
+      const option = options.nth(skipIndex);
+      const label = (await option.innerText()).trim();
+      if (unsupportedTestEvents.has(label) || label.startsWith('Group ')) {
+        skipIndex += 1;
+        continue;
+      }
+      selected += 1;
+      logger.info('Selecting event option {} ({}/{})...', label, selected, count);
+      await option.click();
     }
   }
 
-  /** Fires the "Lead Captured" test event and waits until the Test button is back (request sent). */
+  /** Fires the "Lead Captured" test event and waits until the Test button is enabled again. */
   async sendTestEvent() {
     logger.info("Clicking 'Lead Captured' test button...");
-    await this.clickWithJS(this.testButton);
-    await this.waitForPresent(this.testButtonVisibleAgain, TIMEOUTS.LONG_WAIT);
+    const btn = await this.waitForClickable(this.testButton, TIMEOUTS.LONG_WAIT);
+    await this.safeClick(btn);
+    await expect(this.loc(this.testButtonVisibleAgain)).toBeEnabled({ timeout: TIMEOUTS.LONG_WAIT });
     logger.info('Test request sent successfully.');
   }
 

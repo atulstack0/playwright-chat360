@@ -53,7 +53,8 @@ const PATHS = Object.freeze({
 /** Centralised locators that are shared between pages (kept as XPath for 1:1 parity with Selenium). */
 const COMMON_LOCATORS = Object.freeze({
   RECAPTCHA_XPATH: "//div[contains(@class, 'g-recaptcha')]",
-  ERROR_MSG_XPATH: "//p[@class='ml-2.5 mt-1 text-xs text-red-500']",
+  ERROR_MSG_XPATH:
+    "//div[contains(@class, 'mantine-InputWrapper-error')] | //p[@class='ml-2.5 mt-1 text-xs text-red-500']",
   MARKETING_OVERLAY_CLOSE_XPATH:
     "//button[text()='Close'] | //button[.//div[text()='Close']] | //button[contains(.,'Close')]",
 });
@@ -68,7 +69,8 @@ const KNOWN_BUSINESS_NUMBER_IDS = Object.freeze([
   '891dd53e-459f-420e-8100-9a4c94b426d3', // 919119245334
   '652c355e-8daf-4902-9418-763702ed698b', // 918799952622
   '195ab50c-4547-49ce-8fb8-be1f85cd28c9', // 917391074276
-  'bf5e64b5-9f47-42e4-b085-d4f19d25ab65', // 917391074278
+  'bf5e64b5-9f47-42e4-b085-d4f19d25ab65', // 917391074278 (staging)
+  '599169c0-3493-4379-8466-259ba0693ba5', // 917391074278 (prod atac)
 ]);
 
 const TEMPLATE_DEFAULTS = Object.freeze({
@@ -80,13 +82,18 @@ const TEMPLATE_DEFAULTS = Object.freeze({
     'Current Status: Processing\n' +
     'You will be notified once the update is completed.\n' +
     'If you did not initiate this request, please contact our support team immediately.',
+    
   UTILITY_TEMPLATE_MSG:
-    'Hi {{1}}, \n' +
-    'Your account update is almost ready... we just need our test hamster to finish running on the wheel\n\n' +
-    "For now, here's a quick confirmation:  \n" +
-    'Test ID: #{{2}}  \n' +
-    'Status: "Definitely working... probably."\n\n' +
-    "If this wasn't you, relax - it's just our QA bots doing their thing \n",
+'Hi {{1}}, thanks for speaking with us today!'+
+'Your Bajaj Life policy {{Policy Number ending 4827}}:'+
+'Premium: {{24850}}'+
+'Due: {{2}}'+
+'Your cover stays active till 27 Jan 2027.' +
+'Tap Pay Premium to renew.' +
+'Bajaj Life never asks for your OTP, PIN or password. Please ignore this message if you have already paid'+
+'Pay Premium Now' +
+'If this wasnt you, relax - its just our QA bots doing their thing.',
+
   AUTH_TEMPLATE_MSG:
     'Hi {{1}}, \n' +
     'Your top-secret code is: **{{2}}**\n\n' +

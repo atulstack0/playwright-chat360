@@ -3,7 +3,9 @@
  * SuperAdminPage – port of `io.chat360.pages.SuperAdminPage`.
  * Used to verify that a launched campaign produced a credit deduction.
  */
+const { expect } = require('@playwright/test');
 const { BasePage } = require('./BasePage');
+const { TIMEOUTS } = require('../config/constants');
 const logger = require('../utils/logger');
 
 class SuperAdminPage extends BasePage {
@@ -26,6 +28,8 @@ class SuperAdminPage extends BasePage {
     logger.enter('searchAccount', searchQuery);
     await this.waitForVisible(this.searchAccountInput);
     await this.type(this.searchAccountInput, searchQuery);
+    // Wait for the debounced search table to filter to the requested account before clicking row 1
+    await expect(this.accountNameCell).toContainText(searchQuery, { timeout: TIMEOUTS.LONG_WAIT });
     logger.info("Search query entered | query: '{}'", searchQuery);
     logger.exit('searchAccount');
   }
@@ -66,7 +70,7 @@ class SuperAdminPage extends BasePage {
   }
 
   deductionEntry(campaignName) {
-    return this.el(`//*[contains(normalize-space(.),'${SuperAdminPage.deductionDescription(campaignName)}')]`);
+    return this.el(`//tr//td[contains(normalize-space(.),'${SuperAdminPage.deductionDescription(campaignName)}')]`);
   }
 
   async waitForDeductionEntry(campaignName, timeout) {
@@ -77,7 +81,8 @@ class SuperAdminPage extends BasePage {
 
   async getDeductionAmount(campaignName) {
     const description = SuperAdminPage.deductionDescription(campaignName);
-    const amountCell = this.el(`//tr[.//*[contains(normalize-space(.),'${description}')]]/td[4]`);
+    // Columns: Date (1), Remarks (2), Credit Type (3), Addition (4), Deduction (5), Balance (6), Channel (7), Category (8)
+    const amountCell = this.el(`//tr[.//td[contains(normalize-space(.),'${description}')]]/td[5]`);
     await this.waitForPresent(amountCell);
     const amount = await this.getText(amountCell);
     logger.info("Deduction amount for '{}': '{}'", campaignName, amount);
