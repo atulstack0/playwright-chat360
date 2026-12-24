@@ -1,0 +1,88 @@
+'use strict';
+/**
+ * SuperAdminPage – port of `io.chat360.pages.SuperAdminPage`.
+ * Used to verify that a launched campaign produced a credit deduction.
+ */
+const { BasePage } = require('./BasePage');
+const logger = require('../utils/logger');
+
+class SuperAdminPage extends BasePage {
+  constructor(page) {
+    super(page);
+    this.searchAccountInput = this.el(
+      "//input[@placeholder='Search Account'] | //input[contains(@class,'search')] | //input[@type='text']",
+    );
+    this.firstAccountResult = this.el(
+      "//table//tbody//tr[1]//td[1]//a | //div[contains(@class,'account-row')] | //table//tbody//tr[1]",
+    );
+    this.accountNameCell = this.el("//tbody/tr[@role='row']/td[5]/span[1]");
+    this.actionMenuBtn = this.el("//a//button[@type='button']//*[name()='svg']");
+    this.creditTab = this.el("(//button[@role='tab'])[6]");
+    this.generalTab = this.el("(//button[@role='tab'])[1]");
+    logger.info('SuperAdminPage initialised | URL: {}', page.url());
+  }
+
+  async searchAccount(searchQuery) {
+    logger.enter('searchAccount', searchQuery);
+    await this.waitForVisible(this.searchAccountInput);
+    await this.type(this.searchAccountInput, searchQuery);
+    logger.info("Search query entered | query: '{}'", searchQuery);
+    logger.exit('searchAccount');
+  }
+
+  async clickFirstAccountResult() {
+    logger.enter('clickFirstAccountResult');
+    await this.waitForClickable(this.firstAccountResult);
+    await this.safeClick(this.firstAccountResult);
+    logger.exit('clickFirstAccountResult');
+  }
+
+  async isAccountNameDisplayed() {
+    await this.waitForVisible(this.accountNameCell);
+    const displayed = await this.isDisplayed(this.accountNameCell);
+    logger.info("Account name visibility check | displayed: {} | text: '{}'", displayed, await this.getText(this.accountNameCell));
+    return displayed;
+  }
+
+  async clickActionMenuButton() {
+    await this.scrollIntoView(this.actionMenuBtn);
+    await this.waitForClickable(this.actionMenuBtn);
+    await this.safeClick(this.actionMenuBtn);
+    logger.info('Action menu button clicked successfully');
+  }
+
+  async clickCreditTab() {
+    await this.waitForClickable(this.creditTab);
+    await this.safeClick(this.creditTab);
+  }
+
+  async clickGeneralTab() {
+    await this.safeClick(this.generalTab);
+  }
+
+  /** Ledger line produced by the scheduler when a campaign is launched. */
+  static deductionDescription(campaignName) {
+    return `whatsapp Deduct from Scheduler ${campaignName}`;
+  }
+
+  deductionEntry(campaignName) {
+    return this.el(`//*[contains(normalize-space(.),'${SuperAdminPage.deductionDescription(campaignName)}')]`);
+  }
+
+  async waitForDeductionEntry(campaignName, timeout) {
+    const entry = this.deductionEntry(campaignName);
+    await entry.waitFor({ state: 'visible', timeout });
+    return entry;
+  }
+
+  async getDeductionAmount(campaignName) {
+    const description = SuperAdminPage.deductionDescription(campaignName);
+    const amountCell = this.el(`//tr[.//*[contains(normalize-space(.),'${description}')]]/td[4]`);
+    await this.waitForPresent(amountCell);
+    const amount = await this.getText(amountCell);
+    logger.info("Deduction amount for '{}': '{}'", campaignName, amount);
+    return amount;
+  }
+}
+
+module.exports = { SuperAdminPage };

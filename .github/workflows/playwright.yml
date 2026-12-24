@@ -1,0 +1,102 @@
+# Port of the Selenium CI pipeline (smoke on every push/PR, regression on main).
+# NOTE: this file lives inside playwright-chat360/ for the migration; copy it to <repo-root>/.github/workflows/
+#       (the working-directory below assumes the framework stays in ./playwright-chat360).
+name: Playwright Tests
+
+on:
+  push:
+    branches: [main, master, atul, staging, develop]
+  pull_request:
+    branches: [main, master, atul, staging, develop]
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Tag to run (@smoke, @regression, @login …)'
+        default: '@smoke'
+      env:
+        description: 'Environment'
+        type: choice
+        options: [production, staging]
+        default: production
+
+concurrency:
+  group: playwright-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: playwright-chat360
+
+env:
+  CI: 'true'
+  ENV: ${{ inputs.env || 'production' }}
+  CHAT360_ATAC_EMAIL: ${{ secrets.CHAT360_ATAC_EMAIL }}
+  CHAT360_ATAC_PASSWORD: ${{ secrets.CHAT360_ATAC_PASSWORD }}
+  PRODUCTION_CHAT360_SUPERADMIN_EMAIL: ${{ secrets.PRODUCTION_CHAT360_SUPERADMIN_EMAIL }}
+  PRODUCTION_CHAT360_SUPERADMIN_PASSWORD: ${{ secrets.PRODUCTION_CHAT360_SUPERADMIN_PASSWORD }}
+  SLACK_NOTIFICATION_ENABLED: ${{ vars.SLACK_NOTIFICATION_ENABLED || 'false' }}
+  SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+jobs:
+  selftest:
+    name: Framework self-test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+      - run: npm ci --omit=optional
+      - run: npm run install:browsers:ci
+      - run: npm run test:selftest
+
+  smoke:
+    name: Smoke tests (${{ matrix.shard }}/2)
+    needs: selftest
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+      - run: npm ci --omit=optional
+      - run: npm run install:browsers:ci
+      - name: Run smoke suite
+        run: npx playwright test --grep "${{ inputs.suite || '@smoke' }}" --shard=${{ matrix.shard }}/2
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-smoke-${{ matrix.shard }}
+          path: |
+            playwright-chat360/playwright-report/
+            playwright-chat360/test-results/
+            playwright-chat360/logs/
+            playwright-chat360/test-output/
+          retention-days: 30
+
+  regression:
+    name: Regression tests
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+      - run: npm ci --omit=optional
+      - run: npm run install:browsers:ci
+      - run: npm run test:regression
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-regression
+          path: |
+            playwright-chat360/playwright-report/
+            playwright-chat360/test-results/
+            playwright-chat360/logs/
+          retention-days: 30
