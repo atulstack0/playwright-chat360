@@ -18,7 +18,7 @@
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
-const { sanitizeObject, redactString } = require('../reporters/sanitizer');
+const { sanitizeObject, redactString, stripAnsi } = require('../reporters/sanitizer');
 const {
   REPORTING_DIR,
   loadHistory,
@@ -82,7 +82,7 @@ function readAutomationLogTail(maxLines = 400) {
   try {
     const stat = fs.statSync(AUTOMATION_LOG_FILE);
     const content = fs.readFileSync(AUTOMATION_LOG_FILE, 'utf8');
-    const lines = content.replace(/\r\n/g, '\n').split('\n').filter(Boolean).slice(-maxLines).map((l) => redactString(l, 600));
+    const lines = content.replace(/\r\n/g, '\n').split('\n').filter(Boolean).slice(-maxLines).map((l) => redactString(stripAnsi(l), 600));
     return { exists: true, lines, updatedAt: stat.mtimeMs };
   } catch (_) {
     return { exists: false, lines: [], updatedAt: null };
@@ -118,6 +118,7 @@ const MIME_TYPES = {
 // In-memory live state initialized from disk so dashboard restarts retain latest state
 let liveState = loadLiveState();
 const sseClients = new Set();
+const seenSeqByRun = new Map();
 
 function sendJson(res, statusCode, payload) {
   const safe = sanitizeObject(payload);
@@ -221,6 +222,18 @@ function applyEvent(event) {
   const { type, payload } = event || {};
   if (!type || !payload) return;
 
+  // Deduplicate repeated HTTP event deliveries per runId
+  if (event.runId && typeof event.seq === 'number') {
+    let seen = seenSeqByRun.get(event.runId);
+    if (!seen) {
+      seen = new Set();
+      seenSeqByRun.set(event.runId, seen);
+      if (seenSeqByRun.size > 15) seenSeqByRun.delete(seenSeqByRun.keys().next().value);
+    }
+    if (seen.has(event.seq)) return;
+    seen.add(event.seq);
+  }
+
   if (type === 'run:begin' || type === 'run:end') {
     liveState = payload;
     saveLiveState(liveState);
@@ -237,6 +250,18 @@ function applyEvent(event) {
     if (fromDisk && fromDisk.runId === event.runId) liveState = fromDisk;
   }
   if (!liveState) return;
+
+  if (type === 'test:step') {
+    if (payload.testId && Array.isArray(liveState.tests)) {
+      const target = liveState.tests.find((t) => t.id === payload.testId);
+      if (target) {
+        target.currentStep = payload.currentStep || '';
+        target.lastUpdated = payload.lastUpdated || Date.now();
+      }
+    }
+    broadcast('test:step', payload);
+    return;
+  }
 
   if (type === 'test:begin' || type === 'test:end') {
     const incoming = payload.test;
@@ -261,7 +286,17 @@ function applyEvent(event) {
     if (payload.suites) liveState.suites = payload.suites;
     if (payload.environments) liveState.environments = payload.environments;
     if (payload.browsersSummary) liveState.browsersSummary = payload.browsersSummary;
+    if (payload.envBrowserMatrix) liveState.envBrowserMatrix = payload.envBrowserMatrix;
     if (payload.duration !== undefined) liveState.duration = payload.duration;
+    if (Array.isArray(payload.timelineItems) && payload.timelineItems.length) {
+      if (!Array.isArray(liveState.timeline)) liveState.timeline = [];
+      const existingSeq = new Set(liveState.timeline.map((x) => x.seq));
+      for (const item of payload.timelineItems) {
+        if (!existingSeq.has(item.seq)) liveState.timeline.unshift(item);
+      }
+      liveState.timeline.sort((a, b) => (b.seq || 0) - (a.seq || 0));
+      if (liveState.timeline.length > 300) liveState.timeline.length = 300;
+    }
     liveState.lastUpdated = Date.now();
     if (payload.log) {
       if (!Array.isArray(liveState.logs)) liveState.logs = [];

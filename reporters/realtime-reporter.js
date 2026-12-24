@@ -112,6 +112,17 @@ function extractConsoleAndNetworkErrors(lines) {
   return { consoleErrors, networkErrors };
 }
 
+function classifyFailureCategory(message) {
+  if (!message) return null;
+  const clean = stripAnsi(message);
+  if (/\b(TimeoutError|Timeout\s+\d+ms\s+exceeded|timed\s*out)\b/i.test(clean)) return 'TimeoutError';
+  if (/\b(expect\(|AssertionError|toHaveText|toBeVisible|toBe\(|toEqual\(|toContain\()\b/i.test(clean)) return 'AssertionError';
+  if (/\b(net::ERR_|ECONNREFUSED|ENOTFOUND|HTTP\s+[45]\d\d|status\s+[45]\d\d|fetch\s+failed)\b/i.test(clean)) return 'NetworkError';
+  if (/\b(strict mode violation|locator\(|element\(s\) not found|waiting for locator)\b/i.test(clean)) return 'LocatorError';
+  if (/\b(unauthorized|forbidden|login failed|invalid credentials|401|403|captcha|recaptcha)\b/i.test(clean)) return 'AuthError';
+  return 'RuntimeError';
+}
+
 function isBlockedSkip(test, result) {
   const haystack = [
     test.title || '',
@@ -133,6 +144,29 @@ class RealtimeReporter {
     this.lastFailureCheck = 0;
     this.stdoutDebounce = null;
     this.pwVersion = getPlaywrightVersion();
+    this.eventSeq = 0;
+    this.startedSuites = new Set();
+    this.completedSuites = new Set();
+    this.lastStepPush = 0;
+  }
+
+  _recordTimeline(type, { target, suite, env, browser, details }) {
+    if (!this.state) return null;
+    this.eventSeq += 1;
+    const item = {
+      seq: this.eventSeq,
+      timestamp: Date.now(),
+      type,
+      target: redactString(target || '', 160),
+      suite: suite || '',
+      env: env || this.state.environment || '',
+      browser: browser || '',
+      details: redactString(details || '', 260),
+    };
+    if (!Array.isArray(this.state.timeline)) this.state.timeline = [];
+    this.state.timeline.unshift(item); // latest first
+    if (this.state.timeline.length > 300) this.state.timeline.length = 300;
+    return item;
   }
 
   printsToStdio() {
@@ -156,7 +190,7 @@ class RealtimeReporter {
     }
     if (this.pendingEvents > 200 && type === 'log') return;
 
-    const body = JSON.stringify({ type, runId: this.runId, timestamp: Date.now(), payload });
+    const body = JSON.stringify({ type, runId: this.runId, seq: ++this.eventSeq, timestamp: Date.now(), payload });
     const timeoutMs = type === 'run:end' || type === 'run:begin' ? 5000 : 2500;
     this.pendingEvents += 1;
 
@@ -231,6 +265,7 @@ class RealtimeReporter {
     const suites = {};
     const environments = {};
     const browsersSummary = {};
+    const envBrowserMatrix = {};
 
     for (const t of tests) {
       if (t.maxRetrySeen > 0 || t.retry > 0) {
@@ -332,6 +367,35 @@ class RealtimeReporter {
       else if (t.status === 'running' || t.status === 'retrying') br.running += 1;
       else if (t.status === 'skipped' || t.status === 'blocked') br.skipped += 1;
       br.duration += t.duration || 0;
+
+      // Environment × Browser Matrix bucket
+      const ebKey = `${envKey}::${brKey}`;
+      if (!envBrowserMatrix[ebKey]) {
+        envBrowserMatrix[ebKey] = {
+          environment: envKey,
+          browser: brKey,
+          version: t.browserVersion || `Playwright ${this.pwVersion}`,
+          total: 0,
+          queued: 0,
+          running: 0,
+          passed: 0,
+          failed: 0,
+          skipped: 0,
+          completed: 0,
+          progressPercentage: 0,
+        };
+      }
+      const eb = envBrowserMatrix[ebKey];
+      eb.total += 1;
+      if (t.status === 'passed' || t.status === 'flaky') { eb.passed += 1; eb.completed += 1; }
+      else if (t.status === 'failed' || t.status === 'interrupted') { eb.failed += 1; eb.completed += 1; }
+      else if (t.status === 'running' || t.status === 'retrying') eb.running += 1;
+      else if (t.status === 'skipped' || t.status === 'blocked') { eb.skipped += 1; eb.completed += 1; }
+      else eb.queued += 1;
+    }
+
+    for (const eb of Object.values(envBrowserMatrix)) {
+      eb.progressPercentage = eb.total > 0 ? Number(((eb.completed / eb.total) * 100).toFixed(1)) : 0;
     }
 
     // Pass percentages strictly computed from executed finished tests (passed + flaky + failed)
@@ -380,12 +444,14 @@ class RealtimeReporter {
       blocked,
       executed,
       completed,
+      remaining: Math.max(0, total - completed),
       passPercentage,
       progressPercentage,
     };
     this.state.suites = suites;
     this.state.environments = environments;
     this.state.browsersSummary = browsersSummary;
+    this.state.envBrowserMatrix = Object.values(envBrowserMatrix);
     this.state.tests = tests;
     this.state.duration = (this.state.endTime || Date.now()) - this.state.startTime;
     this.state.lastUpdated = Date.now();
@@ -481,8 +547,18 @@ class RealtimeReporter {
           message: `Run ${this.runId} started — env=${env}, profile=${profile}, browsers=${projectNames.join(', ')}, total=${this.testMap.size} tests`,
         },
       ],
+      timeline: [],
       errors: [],
     };
+    this.startedSuites.clear();
+    this.completedSuites.clear();
+    this._recordTimeline('run_initialized', {
+      target: this.runId,
+      suite: profile,
+      env,
+      browser: projectNames.join(', '),
+      details: `${this.testMap.size} test(s) discovered across ${suiteNames.length} suite(s)`,
+    });
 
     this._recomputeSummaries();
     this._persist(true);
@@ -497,11 +573,32 @@ class RealtimeReporter {
     const now = Date.now();
     entry.startTime = entry.startTime || now;
     entry.attemptStartTime = now;
+    entry.lastUpdated = now;
+    entry.currentStep = '';
     entry.retry = result.retry || 0;
     entry.maxRetrySeen = Math.max(entry.maxRetrySeen || 0, entry.retry);
     entry.workerIndex = result.workerIndex;
     entry.status = entry.retry > 0 ? 'retrying' : 'running';
     entry.playwrightStatus = 'running';
+
+    const timelineItems = [];
+    if (!this.startedSuites.has(entry.suite)) {
+      this.startedSuites.add(entry.suite);
+      timelineItems.push(this._recordTimeline('suite_started', {
+        target: entry.suite,
+        suite: entry.suite,
+        env: entry.environment,
+        browser: entry.browser,
+        details: `First test started in suite ${entry.suite}`,
+      }));
+    }
+    timelineItems.push(this._recordTimeline(entry.retry > 0 ? 'test_retried' : 'test_started', {
+      target: entry.shortTitle || entry.title,
+      suite: entry.suite,
+      env: entry.environment,
+      browser: entry.browser,
+      details: entry.retry > 0 ? `Retry attempt #${entry.retry} (worker ${entry.workerIndex})` : `Worker ${entry.workerIndex}`,
+    }));
 
     this.state.logs.push({
       timestamp: now,
@@ -515,13 +612,28 @@ class RealtimeReporter {
     this._persist(false);
     this._pushEvent('test:begin', {
       test: entry,
+      statuses: [...this.testMap.values()].map((t) => [t.id, t.status, t.maxRetrySeen || t.retry || 0]),
       summary: this.state.summary,
       suites: this.state.suites,
       environments: this.state.environments,
       browsersSummary: this.state.browsersSummary,
+      envBrowserMatrix: this.state.envBrowserMatrix,
       duration: this.state.duration,
+      timelineItems: timelineItems.filter(Boolean),
       log: this.state.logs[this.state.logs.length - 1],
     });
+  }
+
+  onStepBegin(test, _result, step) {
+    if (!this.state || !step || step.category !== 'test.step') return;
+    const entry = this.testMap.get(test.id);
+    if (!entry) return;
+    const now = Date.now();
+    entry.currentStep = redactString(step.title || '', 160);
+    entry.lastUpdated = now;
+    if (now - this.lastStepPush < 400) return;
+    this.lastStepPush = now;
+    this._pushEvent('test:step', { testId: entry.id, currentStep: entry.currentStep, lastUpdated: now });
   }
 
   onStdOut(chunk, test) {
@@ -562,6 +674,8 @@ class RealtimeReporter {
 
     const now = Date.now();
     entry.endTime = now;
+    entry.lastUpdated = now;
+    entry.currentStep = '';
     entry.duration = result.duration || (now - (entry.attemptStartTime || entry.startTime || now));
     entry.retry = result.retry || 0;
     entry.maxRetrySeen = Math.max(entry.maxRetrySeen || 0, entry.retry);
@@ -617,6 +731,7 @@ class RealtimeReporter {
       errorDetail = {
         message: redactString(rawMsg, 2000),
         shortMessage: redactString(rawMsg.split('\n')[0], 300),
+        category: classifyFailureCategory(rawMsg),
         stack: redactString(rawStack, 6000),
         expected: parsed.expected,
         actual: parsed.actual,
@@ -670,6 +785,35 @@ class RealtimeReporter {
     if (this.state.logs.length > 500) this.state.logs = this.state.logs.slice(-500);
 
     this._recomputeSummaries();
+
+    // Emit structured timeline events (test final/retry + suite_completed when suite finishes)
+    const timelineItems = [];
+    const evType = entry.status === 'passed' ? 'test_passed'
+      : entry.status === 'flaky' ? 'test_flaky'
+      : entry.status === 'failed' ? 'test_failed'
+      : entry.status === 'retrying' ? 'test_retried'
+      : entry.status === 'interrupted' ? 'test_interrupted'
+      : 'test_skipped';
+    timelineItems.push(this._recordTimeline(evType, {
+      target: entry.shortTitle || entry.title,
+      suite: entry.suite,
+      env: entry.environment,
+      browser: entry.browser,
+      details: errorDetail ? `${errorDetail.category}: ${errorDetail.shortMessage}` : `Completed in ${(entry.duration / 1000).toFixed(2)}s`,
+    }));
+
+    const suiteBucket = this.state.suites[entry.suite];
+    if (suiteBucket && suiteBucket.pending === 0 && suiteBucket.running === 0 && !this.completedSuites.has(entry.suite)) {
+      this.completedSuites.add(entry.suite);
+      timelineItems.push(this._recordTimeline('suite_completed', {
+        target: entry.suite,
+        suite: entry.suite,
+        env: entry.environment,
+        browser: entry.browser,
+        details: `${suiteBucket.passed} passed, ${suiteBucket.failed} failed (${suiteBucket.passPercentage}%)`,
+      }));
+    }
+
     this._persist(false);
     this._pushEvent('test:end', {
       test: entry,
@@ -678,7 +822,9 @@ class RealtimeReporter {
       suites: this.state.suites,
       environments: this.state.environments,
       browsersSummary: this.state.browsersSummary,
+      envBrowserMatrix: this.state.envBrowserMatrix,
       duration: this.state.duration,
+      timelineItems: timelineItems.filter(Boolean),
       log: this.state.logs[this.state.logs.length - 1],
     });
   }
@@ -700,10 +846,11 @@ class RealtimeReporter {
     // Finalize any interrupted tests that were still running/queued
     for (const t of this.testMap.values()) {
       if (t.status === 'running' || t.status === 'retrying') {
-        t.status = result.status === 'interrupted' ? 'failed' : 'skipped';
+        t.status = result.status === 'interrupted' ? 'interrupted' : 'skipped';
         t.endTime = t.endTime || now;
+        t.lastUpdated = now;
         if (!t.error && result.status === 'interrupted') {
-          t.error = { message: 'Test run was interrupted before completion.', shortMessage: 'Interrupted', stack: '', timestamp: now };
+          t.error = { message: 'Test run was interrupted before completion.', shortMessage: 'Interrupted', category: 'RuntimeError', stack: '', timestamp: now };
         }
       }
     }
@@ -711,6 +858,13 @@ class RealtimeReporter {
     this.state.endTime = now;
     this.state.duration = now - this.state.startTime;
     this.state.status = result.status === 'passed' ? 'passed' : result.status === 'interrupted' ? 'interrupted' : 'failed';
+    this._recordTimeline('run_completed', {
+      target: this.runId,
+      suite: this.state.profile,
+      env: this.state.environment,
+      browser: (this.state.browsers || []).join(', '),
+      details: `Final status: ${this.state.status} in ${(this.state.duration / 1000).toFixed(1)}s`,
+    });
     this.state.logs.push({
       timestamp: now,
       level: this.state.status === 'passed' ? 'info' : 'error',
