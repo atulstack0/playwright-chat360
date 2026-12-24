@@ -123,12 +123,13 @@ module.exports = defineConfig({
   // ── Retries (RetryAnalyzer.MAX_RETRY_COUNT = 2) ────────────────────────────
   retries: process.env.RETRIES !== undefined ? Number(process.env.RETRIES) : activeProfile.retries ?? 2,
 
-  // ── Reporting (ExtentReports / TestNG XML / Slack) ─────────────────────────
+  // ── Reporting (ExtentReports / TestNG XML / Slack / Real-Time Dashboard) ──
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
     ['json', { outputFile: 'test-results/results.json' }],
+    ['./reporters/realtime-reporter.js'],
     ['./reporters/slack-reporter.js'],
   ],
 

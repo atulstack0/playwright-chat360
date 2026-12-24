@@ -10,7 +10,7 @@ Same Page-Object architecture, same test names, same test data – faster, less 
 | Driver management | WebDriverManager / chromedriver | bundled browsers (`playwright install`) |
 | Parallelism | `parallel="tests" thread-count=20` (one browser per class) | `fullyParallel` + workers, isolated BrowserContexts |
 | Retry | `RetryAnalyzer` (max 2) | `retries: 2` (per-suite overrides) |
-| Reports | ExtentReports + TestNG XML + Slack | HTML + JUnit + JSON + Slack reporter, trace/video/screenshot on failure |
+| Reports | ExtentReports + TestNG XML + Slack | Real-Time SSE Dashboard (`Chat360 \| Ultimate Dashboard`) + HTML + JUnit + JSON + Slack reporter, trace/video/screenshot on failure |
 | Config / secrets | `config.properties` + `C:\data.properties` | `config/environment.js` + `.env` / CI secrets |
 | API tests | Rest-Assured | Playwright `request` |
 
@@ -35,7 +35,7 @@ Requires **Node.js ≥ 18**. No Java, Maven or driver binaries.
 | Maven profile | npm script | Notes |
 |---|---|---|
 | `-PSmoke` | `npm run test:smoke` | tests tagged `@smoke` (same set as `smoke.xml`) |
-| `-PRegression` / `-POverall` | `npm run test:regression` / `npm run test:overall` | overall = everything except `@whatsapp` and `@utility` |
+| `-PRegression` / `-POverall` | `npm run test:regression` / `npm run test:overall` | `PROFILE=regression` (excludes `@utility`, `@whatsapp`, `@manual`, `@moengage`; see also `test:regression:headed`, `test:regression:headless`, `test:regression:all`, `test:regression:staging`, `test:regression:production`, `test:regression:list`) |
 | `-PLogin` | `npm run test:login` | |
 | `-PSingleLoginTest` | `npm run test:single-login` | |
 | `-PCampaign` | `npm run test:campaign` | campaign + super-admin deduction |
@@ -51,8 +51,22 @@ Requires **Node.js ≥ 18**. No Java, Maven or driver binaries.
 | `-Dtest=LoginTest#testValidLogin` | `npx playwright test tests/login -g "Valid Login"` | |
 | `-Dslack=true` | `SLACK_NOTIFICATION_ENABLED=true` + `SLACK_WEBHOOK_URL` | |
 
-Handy extras: `npm run test:ui` (watch mode UI), `npm run test:debug` (inspector), `npm run codegen` (record selectors),
+Handy extras: `npm run dashboard` (real-time SSE monitoring UI at `http://127.0.0.1:4360`), `npm run history:import` (one-time Selenium `execution-history.json` import), `npm run report:html` (Playwright HTML report), `npm run test:ui` (watch mode UI), `npm run test:debug` (inspector), `npm run codegen` (record selectors),
 `npx playwright show-trace test-results/<test>/trace.zip`.
+
+### Real-Time Monitoring Dashboard
+
+Start the zero-dependency live dashboard server before (or alongside) any Playwright run:
+
+```bash
+npm run dashboard                 # http://127.0.0.1:4360  (override port with DASHBOARD_PORT)
+npm run test:regression           # updates live in the dashboard via SSE while tests run
+```
+
+* **Live streaming**: `reporters/realtime-reporter.js` pushes lifecycle events (`run:begin`, `test:begin`, `test:end`, `log`, `run:error`, `run:end`) to `dashboard/server.js`, which broadcasts over Server-Sent Events (`GET /api/stream`).
+* **Resilient persistence**: Every run is stored immutably in `test-output/reporting/runs/<runId>.json`, indexed in `history.json`, and mirrored in `live-state.json` so browser refreshes, server restarts, and offline runs never lose data.
+* **Preserved Selenium UI & history**: `dashboard/index.html` retains the `Chat360 | Ultimate Dashboard` design (CRT / Glass / Light themes, Chart.js analytics, audit logs from `CampaignLaunches.csv` & `TemplateCreations.csv`). Run `npm run history:import` to import historical Selenium TestNG records non-destructively (tagged `source: "selenium"`).
+* **Security**: `reporters/sanitizer.js` redacts bearer/basic tokens, JWTs, API keys, Slack webhooks, sensitive URL query params, and env secret values before persistence or broadcast. `/api/artifacts` blocks path traversal outside `test-results/` and `playwright-report/`.
 
 ## 3. Project layout
 
@@ -71,7 +85,16 @@ playwright-chat360/
 ├── api/chat360-api.js          Rest-Assured classes -> AuthApi, RoomApi
 ├── data/                       test data (login matrix, template matrix, campaign/webhook/… values, xlsx/csv files)
 ├── utils/                      logger, helpers, login-helper, gmail-otp, execution-logger, time-format, test-context
-├── reporters/slack-reporter.js SlackNotifier + suite summary
+├── dashboard/
+│   ├── server.js               Zero-dependency HTTP + SSE server (live stream, history, compare, safe artifacts)
+│   └── index.html              Chat360 | Ultimate Dashboard (CRT/Glass/Light themes, Chart.js, live monitor)
+├── reporters/
+│   ├── realtime-reporter.js    Custom Playwright reporter (live SSE + atomic persistence)
+│   ├── history-store.js        Run history, comparison & Selenium importer (test-output/reporting/)
+│   ├── sanitizer.js            Secret/token/cookie/URL query-param redaction
+│   └── slack-reporter.js       SlackNotifier + suite summary
+├── scripts/
+│   └── import-selenium-history.js  CLI importer for Selenium execution-history.json
 ├── tests/                      one spec per Selenium test class
 │   ├── login/ bot/ campaign/ superadmin/ templates/ webhook/ livechat/ moengage/ whatsapp/
 │   └── _selftest/              framework self-test + mock Chat360 server (opt-in)

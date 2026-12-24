@@ -38,6 +38,9 @@
     "test:debug": "cross-env PWDEBUG=1 playwright test --workers=1",
     "test:ui": "playwright test --ui",
     "report": "playwright show-report",
+    "report:html": "playwright show-report",
+    "dashboard": "node dashboard/server.js",
+    "history:import": "node scripts/import-selenium-history.js",
     "codegen": "playwright codegen https://app.chat360.io/login",
     "clean": "node -e \"['test-results','playwright-report','test-output','logs'].forEach(d=>require('fs').rmSync(d,{recursive:true,force:true}))\""
   },
