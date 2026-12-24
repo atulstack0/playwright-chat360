@@ -46,7 +46,7 @@ const CONFIG_PROPERTIES = Object.freeze({
   'staging.chat360.atul.phone.number.id': '928669526994243',
   'staging.chat360.my_whatsapp_contact_name': ' Atul Patil',
   'staging.chat360.testing_whatsapp_contact_name1': ' Staging Test num +919699726148',
-  'staging.chat360.testing_whatsapp_contact_name2': ' Prod Testing Number +918799952622',
+  'staging.chat360.testing_whatsapp_contact_name2': ' Production Testing Number +918799952622',
   'staging.chat360.testing_whatsapp_contact_name3': ' Staging Atul Test Number +919226514716',
   'staging.chat360.testing_whatsapp_contact_name4': ' Prod UAT Testing Number +919209402166',
   'staging.chat360.sales.agent.name': ' Agent Atul Patil',
