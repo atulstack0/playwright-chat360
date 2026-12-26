@@ -13,3 +13,4 @@ const sourcePath = process.argv[2] || process.env.SELENIUM_HISTORY_PATH || DEFAU
 const result = importSeleniumHistory(path.resolve(sourcePath));
 // eslint-disable-next-line no-console
 console.log(JSON.stringify({ sourcePath, targetStore: REPORTING_DIR, ...result }, null, 2));
+if (result.reason === 'File not found') process.exitCode = 1;

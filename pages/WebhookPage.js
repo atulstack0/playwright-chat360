@@ -21,7 +21,6 @@ class WebhookPage extends BasePage {
     this.eventsDropdown = "//input[@name='event']/ancestor::div[contains(@class,'container')][1]//input[@type='text']";
     this.eventOptions = "div[id^='react-select-'][id*='-option-']";
     this.testButton = "(//button[normalize-space()='Test'])[1]";
-    this.testButtonVisibleAgain = "(//button[normalize-space()='Test'])[1]";
     this.saveButton = "(//button[normalize-space()='Save'])[1]";
     this.confirmYesButton = "(//button[normalize-space()='Yes'])[1]";
   }
@@ -92,6 +91,12 @@ class WebhookPage extends BasePage {
         await input.click({ force: true });
         await options.first().waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT });
       }
+      const totalOptions = await options.count();
+      if (skipIndex >= totalOptions) {
+        throw new Error(
+          `Only found ${selected} supported webhook event(s) out of ${count} requested (${totalOptions} visible options).`,
+        );
+      }
       const option = options.nth(skipIndex);
       const label = (await option.innerText()).trim();
       if (unsupportedTestEvents.has(label) || label.startsWith('Group ')) {
@@ -104,12 +109,20 @@ class WebhookPage extends BasePage {
     }
   }
 
-  /** Fires the "Lead Captured" test event and waits until the Test button is enabled again. */
+  /** Fires the "Lead Captured" test event and waits for the request / button cycle to settle. */
   async sendTestEvent() {
     logger.info("Clicking 'Lead Captured' test button...");
     const btn = await this.waitForClickable(this.testButton, TIMEOUTS.LONG_WAIT);
+    const testResponse = this.page
+      .waitForResponse((res) => res.request().method() === 'POST' && /webhook|test/i.test(res.url()), {
+        timeout: TIMEOUTS.LONG_WAIT,
+      })
+      .catch(() => null);
     await this.safeClick(btn);
-    await expect(this.loc(this.testButtonVisibleAgain)).toBeEnabled({ timeout: TIMEOUTS.LONG_WAIT });
+    // If the button briefly disables during dispatch, wait for it to finish; also await the POST when observable.
+    await expect(btn).toBeDisabled({ timeout: 2_000 }).catch(() => {});
+    await testResponse;
+    await expect(this.loc(this.testButton)).toBeEnabled({ timeout: TIMEOUTS.LONG_WAIT });
     logger.info('Test request sent successfully.');
   }
 

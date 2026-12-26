@@ -10,6 +10,7 @@ pipeline {
     choice(name: 'ENV', choices: ['production', 'staging'], description: 'Target environment')
     choice(name: 'BROWSER', choices: ['chrome', 'firefox', 'edge', 'all'], description: 'Browser project(s)')
     string(name: 'WORKERS', defaultValue: '4', description: 'Parallel workers')
+    booleanParam(name: 'SLACK_NOTIFICATION_ENABLED', defaultValue: false, description: 'Send Slack summary notification')
   }
 
   environment {
@@ -17,6 +18,7 @@ pipeline {
     ENV = "${params.ENV}"
     BROWSER = "${params.BROWSER}"
     WORKERS = "${params.WORKERS}"
+    SLACK_NOTIFICATION_ENABLED = "${params.SLACK_NOTIFICATION_ENABLED}"
     CHAT360_ATAC_EMAIL = credentials('chat360-email')
     CHAT360_ATAC_PASSWORD = credentials('chat360-password')
     PRODUCTION_CHAT360_SUPERADMIN_EMAIL = credentials('chat360-prod-superadmin-email')
@@ -31,28 +33,22 @@ pipeline {
   stages {
     stage('Install') {
       steps {
-        dir('playwright-chat360') {
-          sh 'npm ci --omit=optional'
-          sh 'npm run install:browsers:ci'
-        }
+        sh 'npm ci --omit=optional'
+        sh 'npm run install:browsers:ci'
       }
     }
     stage('Test') {
       steps {
-        dir('playwright-chat360') {
-          sh "npx playwright test --grep '${params.TEST_SUITE}'"
-        }
+        sh "npx playwright test --grep '${params.TEST_SUITE}' --grep-invert '@utility|@whatsapp|@manual'"
       }
     }
   }
 
   post {
     always {
-      dir('playwright-chat360') {
-        junit allowEmptyResults: true, testResults: 'test-results/junit.xml'
-        publishHTML(target: [reportDir: 'playwright-report', reportFiles: 'index.html', reportName: 'Playwright Report', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
-        archiveArtifacts artifacts: 'playwright-report/**, test-results/**, logs/**, test-output/**', allowEmptyArchive: true
-      }
+      junit allowEmptyResults: true, testResults: 'test-results/junit.xml'
+      publishHTML(target: [reportDir: 'playwright-report', reportFiles: 'index.html', reportName: 'Playwright Report', keepAll: true, alwaysLinkToLastBuild: true, allowMissing: true])
+      archiveArtifacts artifacts: 'playwright-report/**, test-results/**, logs/**, test-output/**', allowEmptyArchive: true
     }
   }
 }

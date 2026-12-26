@@ -15,7 +15,7 @@ const { LoginPage } = require('../../pages/LoginPage');
 const { TemplatePage } = require('../../pages/TemplatePage');
 const { templateScenarios } = require('../../data/templates.data');
 const { FrameworkConstants } = require('../../config/constants');
-const { getConfigProperty, getCurrentEnvironment } = require('../../config/environment');
+const { getBaseUrl, getCurrentEnvironment } = require('../../config/environment');
 const { formatDuration } = require('../../utils/helpers');
 const logger = require('../../utils/logger');
 
@@ -25,7 +25,7 @@ test.describe('Templates', () => {
     logger.enter('login');
     const start = Date.now();
     const environment = getCurrentEnvironment();
-    const baseUrl = getConfigProperty(`${environment}.url`);
+    const baseUrl = getBaseUrl();
 
     logger.logStructured('INFO', 'Test Parameters', 'Test Email', FrameworkConstants.LOGIN_EMAIL, 'Environment', environment, 'Base URL', baseUrl);
 
@@ -44,7 +44,8 @@ test.describe('Templates', () => {
 
   // ── Template creation matrix ──────────────────────────────────────────────
   authedTest.describe('Create templates', () => {
-    authedTest.describe.configure({ retries: 1 }); // approval polling + Meta latency makes these the flakiest flows
+    const explicitRetries = process.env.RETRIES !== undefined && process.env.RETRIES !== '' && Number.isFinite(Number(process.env.RETRIES));
+    if (!explicitRetries) authedTest.describe.configure({ retries: 1 }); // approval polling + Meta latency makes these the flakiest flows
 
     for (const scenario of templateScenarios) {
       const tags = ['@templates', '@regression', ...(scenario.smoke ? ['@smoke'] : [])];

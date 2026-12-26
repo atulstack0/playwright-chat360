@@ -142,7 +142,7 @@ class RealtimeReporter {
     this.pendingEvents = 0;
     this.serverReachable = true;
     this.lastFailureCheck = 0;
-    this.stdoutDebounce = null;
+    this.isListOnly = process.argv.includes('--list');
     this.pwVersion = getPlaywrightVersion();
     this.eventSeq = 0;
     this.startedSuites = new Set();
@@ -253,6 +253,7 @@ class RealtimeReporter {
     const total = tests.length;
     let passed = 0;
     let failed = 0;
+    let interrupted = 0;
     let running = 0;
     let queued = 0;
     let retrying = 0;
@@ -277,6 +278,7 @@ class RealtimeReporter {
         case 'passed': passed += 1; break;
         case 'flaky': flaky += 1; break;
         case 'failed': failed += 1; break;
+        case 'interrupted': interrupted += 1; break;
         case 'running': running += 1; break;
         case 'retrying': retrying += 1; break;
         case 'skipped': skipped += 1; break;
@@ -308,7 +310,7 @@ class RealtimeReporter {
       s.total += 1;
       if (t.status === 'passed') s.passed += 1;
       else if (t.status === 'flaky') { s.flaky += 1; s.passed += 1; }
-      else if (t.status === 'failed') s.failed += 1;
+      else if (t.status === 'failed' || t.status === 'interrupted') s.failed += 1;
       else if (t.status === 'running') s.running += 1;
       else if (t.status === 'retrying') { s.retrying += 1; s.running += 1; }
       else if (t.status === 'skipped') s.skipped += 1;
@@ -339,7 +341,7 @@ class RealtimeReporter {
       const ev = environments[envKey];
       ev.total += 1;
       if (t.status === 'passed' || t.status === 'flaky') ev.passed += 1;
-      else if (t.status === 'failed') ev.failed += 1;
+      else if (t.status === 'failed' || t.status === 'interrupted') ev.failed += 1;
       else if (t.status === 'running' || t.status === 'retrying') ev.running += 1;
       else if (t.status === 'skipped' || t.status === 'blocked') ev.skipped += 1;
       ev.duration += t.duration || 0;
@@ -363,7 +365,7 @@ class RealtimeReporter {
       const br = browsersSummary[brKey];
       br.total += 1;
       if (t.status === 'passed' || t.status === 'flaky') br.passed += 1;
-      else if (t.status === 'failed') br.failed += 1;
+      else if (t.status === 'failed' || t.status === 'interrupted') br.failed += 1;
       else if (t.status === 'running' || t.status === 'retrying') br.running += 1;
       else if (t.status === 'skipped' || t.status === 'blocked') br.skipped += 1;
       br.duration += t.duration || 0;
@@ -398,8 +400,8 @@ class RealtimeReporter {
       eb.progressPercentage = eb.total > 0 ? Number(((eb.completed / eb.total) * 100).toFixed(1)) : 0;
     }
 
-    // Pass percentages strictly computed from executed finished tests (passed + flaky + failed)
-    const executed = passed + flaky + failed;
+    // Pass percentages strictly computed from executed finished tests (passed + flaky + failed + interrupted)
+    const executed = passed + flaky + failed + interrupted;
     const completed = executed + skipped + blocked;
     const passPercentage = executed > 0 ? Number((((passed + flaky) / executed) * 100).toFixed(2)) : 0;
     const progressPercentage = total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0;
@@ -433,6 +435,7 @@ class RealtimeReporter {
       total,
       passed,
       failed,
+      interrupted,
       running,
       pending: queued,
       queued,
@@ -458,6 +461,7 @@ class RealtimeReporter {
   }
 
   _persist(includeHistory = false) {
+    if (process.env.DISABLE_REALTIME_REPORT === 'true') return;
     try {
       saveLiveState(this.state);
       if (includeHistory) {
@@ -469,6 +473,7 @@ class RealtimeReporter {
   }
 
   onBegin(config, suite) {
+    if (this.isListOnly) return;
     this.runId = this._buildRunId();
     const env = config.metadata?.environment || getCurrentEnvironment();
     const baseUrl = sanitizeUrl(config.metadata?.baseUrl || getBaseUrl());
@@ -689,19 +694,35 @@ class RealtimeReporter {
 
     // Archive artifacts immutably under test-output/reporting/artifacts/<runId>/ so later runs never erase them
     const attachments = [];
-    for (const att of result.attachments || []) {
+    const rawAttachments = result.attachments || [];
+    for (let attIdx = 0; attIdx < rawAttachments.length; attIdx += 1) {
+      const att = rawAttachments[attIdx];
       let rel = null;
+      const safeTestKey = String(test.id || 'test').replace(/[^a-zA-Z0-9_-]/g, '').slice(-12);
+      const destDir = path.join(PROJECT_ROOT, 'test-output', 'reporting', 'artifacts', this.runId);
       if (att.path && fs.existsSync(att.path)) {
         try {
-          const safeTestKey = String(test.id || 'test').replace(/[^a-zA-Z0-9_-]/g, '').slice(-12);
           const safeName = `${safeTestKey}_r${result.retry || 0}_${path.basename(att.path).replace(/[^a-zA-Z0-9._-]/g, '_')}`;
-          const destDir = path.join(PROJECT_ROOT, 'test-output', 'reporting', 'artifacts', this.runId);
           fs.mkdirSync(destDir, { recursive: true });
           const destFile = path.join(destDir, safeName);
           fs.copyFileSync(att.path, destFile);
           rel = path.relative(PROJECT_ROOT, destFile).split(path.sep).join('/');
         } catch (_) {
           rel = toSafeRelativeArtifactPath(att.path);
+        }
+      } else if (Buffer.isBuffer(att.body) && att.body.length > 0 && att.body.length <= 15 * 1024 * 1024) {
+        try {
+          const ct = String(att.contentType || '').toLowerCase();
+          const ext = ct.includes('png') ? '.png' : ct.includes('jpeg') ? '.jpg' : ct.includes('webp') ? '.webp'
+            : ct.includes('webm') ? '.webm' : ct.includes('zip') ? '.zip' : ct.includes('json') ? '.json' : '.bin';
+          const base = String(att.name || `att-${attIdx}`).replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 60);
+          const safeName = `${safeTestKey}_r${result.retry || 0}_a${attIdx}_${base}${base.endsWith(ext) ? '' : ext}`;
+          fs.mkdirSync(destDir, { recursive: true });
+          const destFile = path.join(destDir, safeName);
+          fs.writeFileSync(destFile, att.body);
+          rel = path.relative(PROJECT_ROOT, destFile).split(path.sep).join('/');
+        } catch (_) {
+          rel = null;
         }
       }
       attachments.push({
@@ -754,6 +775,15 @@ class RealtimeReporter {
     if (result.status === 'skipped') {
       entry.status = isBlockedSkip(test, result) ? 'blocked' : 'skipped';
       entry.error = null;
+    } else if (result.status === 'interrupted') {
+      entry.status = 'interrupted';
+      entry.error = errorDetail || {
+        message: 'Test run was interrupted before completion.',
+        shortMessage: 'Interrupted',
+        category: 'RuntimeError',
+        stack: '',
+        timestamp: now,
+      };
     } else if (expectedOk) {
       entry.status = result.retry > 0 ? 'flaky' : 'passed';
       entry.error = errorDetail; // keeps warning if expectedStatus was fail
@@ -836,6 +866,7 @@ class RealtimeReporter {
     const errObj = { timestamp: Date.now(), message: msg, stack };
     this.state.errors.push(errObj);
     this.state.logs.push({ timestamp: errObj.timestamp, level: 'error', message: `RUNTIME ERROR: ${msg.split('\n')[0]}` });
+    this._persist(false);
     this._pushEvent('run:error', { error: errObj, log: this.state.logs[this.state.logs.length - 1] });
   }
 
@@ -880,16 +911,6 @@ class RealtimeReporter {
       this.eventQueue,
       new Promise((resolve) => setTimeout(resolve, 6000)),
     ]);
-
-    // Ensure final artifact paths (trace/video written late by Playwright) stay saved
-    try {
-      const hasLateTrace = this.state.tests.some((t) =>
-        (t.attachments || []).some((a) => a.path && fs.existsSync(path.join(PROJECT_ROOT, a.path))),
-      );
-      if (hasLateTrace) this._persist(true);
-    } catch (_) {
-      /* ignore */
-    }
   }
 }
 

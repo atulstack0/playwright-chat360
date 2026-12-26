@@ -12,7 +12,7 @@ const { BasePage } = require('./BasePage');
 const { FrameworkConstants, TIMEOUTS } = require('../config/constants');
 const { RoomApi } = require('../api/chat360-api');
 const { TestContext } = require('../utils/test-context');
-const { randomPhoneNumber } = require('../utils/helpers');
+const { randomPhoneNumber, quoteForXPath } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
 const ROOM_CARD = "//div[starts-with(@id, 'room__')]";
@@ -104,7 +104,7 @@ class LiveChatPage extends BasePage {
       try {
         await this.clickInboxFilter(section);
         await this.type(this.searchField, phoneNumber);
-        const card = this.el(`//div[starts-with(@id,'room__')]/div/div/div/h1[contains(text(),'${phoneNumber}')]`);
+        const card = this.el(`//div[starts-with(@id,'room__')]/div/div/div/h1[contains(text(),${quoteForXPath(phoneNumber)})]`);
         const present = await card
           .waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT })
           .then(() => true)
@@ -139,12 +139,18 @@ class LiveChatPage extends BasePage {
     // "Ask for feedback" must be OFF
     const checkbox = this.askForFeedbackCheckbox;
     try {
-      const checked = await checkbox.locator('input').first().isChecked();
-      if (checked) await this.safeClick(checkbox);
-    } catch (_) {
-      const ariaChecked = await checkbox.getAttribute('aria-checked').catch(() => null);
-      const dataChecked = await checkbox.getAttribute('data-checked').catch(() => null);
-      if (ariaChecked === 'true' || dataChecked === 'true') await this.safeClick(checkbox);
+      const input = checkbox
+        .locator("xpath=.//input | ./ancestor::div[contains(@class,'mantine-Checkbox-root')][1]//input")
+        .first();
+      if ((await input.count()) > 0 && (await input.isChecked())) {
+        await this.safeClick(checkbox);
+      } else {
+        const ariaChecked = await checkbox.getAttribute('aria-checked').catch(() => null);
+        const dataChecked = await checkbox.getAttribute('data-checked').catch(() => null);
+        if (ariaChecked === 'true' || dataChecked === 'true') await this.safeClick(checkbox);
+      }
+    } catch (error) {
+      logger.warn('Could not verify feedback checkbox state: {}', error.message);
     }
     await this.safeClick(this.updateChatStatusSubmitButton);
     await this.updateChatStatusSubmitButton.waitFor({ state: 'hidden', timeout: TIMEOUTS.MEDIUM_WAIT }).catch(() => {});
@@ -158,7 +164,7 @@ class LiveChatPage extends BasePage {
 
   async clearSearchBar() {
     await this.waitForVisible(this.searchField);
-    await this.type(this.searchField, ' ');
+    await this.type(this.searchField, '');
   }
 
   /** Re-runs the search every `waitBetweenSeconds` until a room card shows up (room creation is asynchronous). */
@@ -198,13 +204,14 @@ class LiveChatPage extends BasePage {
   }
 
   async clickInboxFilter(category) {
-    const target = this.filters[category.toLowerCase()] || this.el(`//div[contains(text(),'${category}')] | //span[contains(text(),'${category}')]`);
+    const qCat = quoteForXPath(category);
+    const target = this.filters[category.toLowerCase()] || this.el(`//div[contains(text(),${qCat})] | //span[contains(text(),${qCat})]`);
     try {
       await this.waitForVisible(target);
       await this.safeClick(target);
     } catch (error) {
       logger.warn("Inbox filter '{}' click failed ({}), trying exact text match", category, error.message);
-      await this.el(`//*[text()='${category}']`).evaluate((node) => node.click()).catch(() => {});
+      await this.clickWithJS(`//*[text()=${qCat}]`, TIMEOUTS.SMALL_WAIT).catch(() => {});
     }
   }
 
@@ -230,10 +237,13 @@ class LiveChatPage extends BasePage {
 
   async isCustomerInfoVisible() {
     try {
-      // Mantine modals/overlays occasionally linger and hide the panel – remove them like the Selenium version did
-      await this.page.evaluate(() => {
-        document.querySelectorAll('.mantine-Modal-root, .mantine-Overlay-root').forEach((e) => e.remove());
-      });
+      // Dismiss any lingering marketing overlay gracefully (never remove React-managed portal nodes directly)
+      await this.handleMarketingOverlay();
+      const overlay = this.el('.mantine-Modal-root, .mantine-Overlay-root');
+      if (await overlay.isVisible().catch(() => false)) {
+        await this.page.keyboard.press('Escape').catch(() => {});
+        await overlay.waitFor({ state: 'hidden', timeout: TIMEOUTS.SMALL_WAIT }).catch(() => {});
+      }
       const info = this.el(
         "//button[contains(text(),'View')] | //button[contains(text(),'Edit')] | //div[contains(@class,'cur-bot-name')] | " +
           "//button[contains(text(),'Assign')] | //button[contains(text(),'Join')] | " +
@@ -288,7 +298,7 @@ class LiveChatPage extends BasePage {
 
   async verifyMessageVisible(messageText) {
     try {
-      const bubble = this.el(`//*[contains(text(), '${messageText}')]`);
+      const bubble = this.el(`//*[contains(text(), ${quoteForXPath(messageText)})]`);
       await bubble.waitFor({ state: 'visible', timeout: TIMEOUTS.MEDIUM_WAIT });
       await bubble.scrollIntoViewIfNeeded();
       return true;
@@ -303,7 +313,7 @@ class LiveChatPage extends BasePage {
     await this.safeClick(this.assignButton);
 
     await this.type(this.assignSearchInput, agentName);
-    await this.safeClick(this.el(`//div[contains(text(), '${agentName}')]`));
+    await this.safeClick(this.el(`//div[contains(text(), ${quoteForXPath(agentName)})]`));
 
     await this.waitForVisible(this.assignChatButton);
     await this.safeClick(this.assignChatButton);
@@ -336,20 +346,29 @@ class LiveChatPage extends BasePage {
     await this.waitForClickable(confirm);
     await this.safeClick(confirm);
 
-    const savedNote = this.el(`//div[normalize-space()='${noteText}']`);
+    const savedNote = this.el(`//div[normalize-space()=${quoteForXPath(noteText)}]`);
     await this.waitForVisible(savedNote);
     expect(await this.getText(savedNote)).toBe(noteText);
   }
 
   async verifySenderEmail(noteText) {
-    const sender = this.el(`//div[@text='${noteText}']/following-sibling::div[1]/div[1]`);
-    const senderEmail = await this.getText(sender);
-    expect(senderEmail, 'Sender email not verified in notes section').toBe(FrameworkConstants.LOGIN_EMAIL);
+    const sender = this.el(`//div[normalize-space()=${quoteForXPath(noteText)}]/following-sibling::div[1]/div[1]`);
+    await expect(sender, 'Sender email not verified in notes section').toHaveText(FrameworkConstants.LOGIN_EMAIL, {
+      timeout: TIMEOUTS.LONG_WAIT,
+    });
   }
 
   async openTemplateModal() {
     await this.waitForClickable(this.templateIcon);
     await this.safeClick(this.templateIcon);
+  }
+
+  /** Asserts that the Send Template modal/drawer is visible after clicking the template icon. */
+  async isTemplateModalVisible(timeout = TIMEOUTS.MEDIUM_WAIT) {
+    const modal = this.el(
+      "//div[@role='dialog'] | //div[contains(@class,'mantine-Modal-content')] | //input[@placeholder='Search for a template'] | //*[contains(text(),'Select Template')]",
+    );
+    return modal.waitFor({ state: 'visible', timeout }).then(() => true).catch(() => false);
   }
 }
 

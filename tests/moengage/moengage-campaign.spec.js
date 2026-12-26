@@ -23,14 +23,14 @@ const TAGS = ['@moengage', '@regression'];
 test.describe('MoEngage', () => {
   test.describe.configure({ mode: 'serial', timeout: TIMEOUTS.TEST_TIMEOUT });
 
+  test.beforeAll(() => {
+    test.skip(!getDataProperty('moengage.email') || !getDataProperty('moengage.password'), 'MOENGAGE_EMAIL / MOENGAGE_PASSWORD are not configured');
+  });
+
   const session = useSharedPage();
   /** @type {MoengagePage} */
   let moengagePage;
   let createdOnTime = '';
-
-  test.beforeAll(() => {
-    test.skip(!getDataProperty('moengage.email') || !getDataProperty('moengage.password'), 'MOENGAGE_EMAIL / MOENGAGE_PASSWORD are not configured');
-  });
 
   test.beforeEach(() => {
     // @BeforeMethod setup(): always bind the page objects to the currently active tab
@@ -47,13 +47,16 @@ test.describe('MoEngage', () => {
     await moengagePage.clickWhenReady(moengagePage.loginButton);
     logger.info('Login button clicked.');
 
-    // Selenium: sleep(5s), window.open(), switch to tab 2 and re-open the auth URL
-    await session.page.waitForTimeout(TIMEOUTS.SMALL_WAIT);
+    // Wait for either navigation away from /auth or the OTP screen before opening a fresh verification tab
+    await Promise.any([
+      session.page.waitForURL((url) => !url.href.includes('/auth'), { timeout: TIMEOUTS.SMALL_WAIT }),
+      moengagePage.otpVerificationText.waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT }),
+    ]).catch(() => {});
     const tab = await session.openNewTab({ activate: true });
     moengagePage = new MoengagePage(tab);
     await tab.goto(getConfigProperty('moengage.url'));
 
-    if (tab.url().includes('#/auth')) {
+    if (tab.url().includes('/auth')) {
       logger.warn('Login may have failed. Checking for CAPTCHA.');
       await moengagePage.checkForCaptcha(); // skips this test (and so the chain) if a CAPTCHA is shown
     }

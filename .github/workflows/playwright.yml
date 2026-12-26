@@ -1,6 +1,7 @@
 # Port of the Selenium CI pipeline (smoke on every push/PR, regression on main).
-# NOTE: this file lives inside playwright-chat360/ for the migration; copy it to <repo-root>/.github/workflows/
-#       (the working-directory below assumes the framework stays in ./playwright-chat360).
+# NOTE: This repo is currently standalone (git root IS playwright-chat360).
+#       Change `working-directory` and cache/artifact paths below from `playwright-chat360/...`
+#       to `.` when running directly from this repository, or keep as-is when nested in a monorepo.
 name: Playwright Tests
 
 on:
@@ -11,10 +12,10 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'Tag to run (@smoke, @regression, @login …)'
-        default: '@smoke'
+        description: "Tag to run (@smoke, @regression, @login …)"
+        default: "@smoke"
       env:
-        description: 'Environment'
+        description: "Environment"
         type: choice
         options: [production, staging]
         default: production
@@ -25,15 +26,17 @@ concurrency:
 
 defaults:
   run:
-    working-directory: playwright-chat360
+    working-directory: .
 
 env:
-  CI: 'true'
+  CI: "true"
   ENV: ${{ inputs.env || 'production' }}
   CHAT360_ATAC_EMAIL: ${{ secrets.CHAT360_ATAC_EMAIL }}
   CHAT360_ATAC_PASSWORD: ${{ secrets.CHAT360_ATAC_PASSWORD }}
   PRODUCTION_CHAT360_SUPERADMIN_EMAIL: ${{ secrets.PRODUCTION_CHAT360_SUPERADMIN_EMAIL }}
   PRODUCTION_CHAT360_SUPERADMIN_PASSWORD: ${{ secrets.PRODUCTION_CHAT360_SUPERADMIN_PASSWORD }}
+  STAGING_CHAT360_SUPERADMIN_EMAIL: ${{ secrets.STAGING_CHAT360_SUPERADMIN_EMAIL }}
+  STAGING_CHAT360_SUPERADMIN_PASSWORD: ${{ secrets.STAGING_CHAT360_SUPERADMIN_PASSWORD }}
   SLACK_NOTIFICATION_ENABLED: ${{ vars.SLACK_NOTIFICATION_ENABLED || 'false' }}
   SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
 
@@ -45,7 +48,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci --omit=optional
       - run: npm run install:browsers:ci
       - run: npm run test:selftest
@@ -62,20 +68,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci --omit=optional
       - run: npm run install:browsers:ci
       - name: Run smoke suite
-        run: npx playwright test --grep "${{ inputs.suite || '@smoke' }}" --shard=${{ matrix.shard }}/2
+        env:
+          SUITE_GREP: ${{ inputs.suite || '@smoke' }}
+        run: npx playwright test --grep "$SUITE_GREP" --grep-invert "@utility|@whatsapp|@manual" --shard=${{ matrix.shard }}/2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: playwright-smoke-${{ matrix.shard }}
           path: |
-            playwright-chat360/playwright-report/
-            playwright-chat360/test-results/
-            playwright-chat360/logs/
-            playwright-chat360/test-output/
+            playwright-report/
+            test-results/
+            logs/
+            test-output/
           retention-days: 30
 
   regression:
@@ -87,7 +98,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20, cache: npm, cache-dependency-path: playwright-chat360/package-lock.json }
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: package-lock.json
       - run: npm ci --omit=optional
       - run: npm run install:browsers:ci
       - run: npm run test:regression
@@ -96,8 +110,8 @@ jobs:
         with:
           name: playwright-regression
           path: |
-            playwright-chat360/playwright-report/
-            playwright-chat360/test-results/
-            playwright-chat360/logs/
-            playwright-chat360/test-output/
+            playwright-report/
+            test-results/
+            logs/
+            test-output/
           retention-days: 30

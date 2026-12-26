@@ -4,7 +4,8 @@
  * and sensitive URL query parameters never appear in reports, logs, or SSE streams.
  */
 
-const SENSITIVE_KEY_RE = /(pass(word|wd)?|secret|token|auth(orization)?|cookie|api[-_]?key|webhook[-_]?url|refresh[-_]?token|client[-_]?secret)/i;
+const SENSITIVE_KEY_RE =
+  /(pass(word|wd)?|secret|token|authorization|auth[-_]?token|auth[-_]?header|auth[-_]?key|auth[-_]?code|cookie|api[-_]?key|webhook[-_]?url|refresh[-_]?token|client[-_]?secret|\bauth\b)/i;
 
 const SECRET_PATTERNS = [
   // Bearer / Basic tokens

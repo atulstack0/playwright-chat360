@@ -79,13 +79,33 @@ function collectCodeIntel() {
 
 function readAutomationLogTail(maxLines = 400) {
   if (!fs.existsSync(AUTOMATION_LOG_FILE)) return { exists: false, lines: [], updatedAt: null };
+  let fd;
   try {
     const stat = fs.statSync(AUTOMATION_LOG_FILE);
-    const content = fs.readFileSync(AUTOMATION_LOG_FILE, 'utf8');
-    const lines = content.replace(/\r\n/g, '\n').split('\n').filter(Boolean).slice(-maxLines).map((l) => redactString(stripAnsi(l), 600));
+    const maxBytes = 256 * 1024;
+    const start = Math.max(0, stat.size - maxBytes);
+    const length = stat.size - start;
+    const buf = Buffer.alloc(length);
+    fd = fs.openSync(AUTOMATION_LOG_FILE, 'r');
+    fs.readSync(fd, buf, 0, length, start);
+    let content = buf.toString('utf8');
+    if (start > 0) {
+      const firstNl = content.indexOf('\n');
+      if (firstNl >= 0) content = content.slice(firstNl + 1);
+    }
+    const lines = content
+      .replace(/\r\n/g, '\n')
+      .split('\n')
+      .filter(Boolean)
+      .slice(-maxLines)
+      .map((l) => redactString(stripAnsi(l), 600));
     return { exists: true, lines, updatedAt: stat.mtimeMs };
   } catch (_) {
     return { exists: false, lines: [], updatedAt: null };
+  } finally {
+    if (fd !== undefined) {
+      try { fs.closeSync(fd); } catch (_) { /* ignore */ }
+    }
   }
 }
 
@@ -163,37 +183,55 @@ function readRequestBody(req, maxBytes = 10 * 1024 * 1024) {
 function isInsideDir(targetPath, baseDir) {
   const resolved = path.resolve(targetPath);
   const base = path.resolve(baseDir);
-  return resolved === base || resolved.startsWith(base + path.sep);
+  if (resolved !== base && !resolved.startsWith(base + path.sep)) return false;
+  try {
+    if (fs.existsSync(resolved) && fs.existsSync(base)) {
+      const realTarget = fs.realpathSync(resolved);
+      const realBase = fs.realpathSync(base);
+      return realTarget === realBase || realTarget.startsWith(realBase + path.sep);
+    }
+  } catch (_) {
+    return false;
+  }
+  return true;
 }
 
 function parseCsvFile(filePath) {
   if (!fs.existsSync(filePath)) return { headers: [], rows: [] };
-  const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n').trim();
+  const raw = fs.readFileSync(filePath, 'utf8').replace(/\r\n/g, '\n').replace(/\r/g, '\n').trim();
   if (!raw) return { headers: [], rows: [] };
-  const lines = raw.split('\n');
 
-  const parseLine = (line) => {
-    const out = [];
-    let cur = '';
-    let inQuotes = false;
-    for (let i = 0; i < line.length; i += 1) {
-      const ch = line[i];
-      if (ch === '"') {
-        if (inQuotes && line[i + 1] === '"') { cur += '"'; i += 1; }
-        else inQuotes = !inQuotes;
-      } else if (ch === ',' && !inQuotes) {
-        out.push(redactString(cur, 500));
-        cur = '';
+  const records = [];
+  let row = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (ch === '"') {
+      if (inQuotes && raw[i + 1] === '"') {
+        cur += '"';
+        i += 1;
       } else {
-        cur += ch;
+        inQuotes = !inQuotes;
       }
+    } else if (ch === ',' && !inQuotes) {
+      row.push(redactString(cur, 500));
+      cur = '';
+    } else if (ch === '\n' && !inQuotes) {
+      row.push(redactString(cur, 500));
+      if (row.some((c) => c !== '')) records.push(row);
+      row = [];
+      cur = '';
+    } else {
+      cur += ch;
     }
-    out.push(redactString(cur, 500));
-    return out;
-  };
+  }
+  row.push(redactString(cur, 500));
+  if (row.some((c) => c !== '')) records.push(row);
+  if (!records.length) return { headers: [], rows: [] };
 
-  const headers = parseLine(lines[0]);
-  const rows = lines.slice(1).filter(Boolean).map(parseLine).reverse(); // newest first
+  const headers = records[0];
+  const rows = records.slice(1).reverse(); // newest first
   return { headers, rows };
 }
 
@@ -211,7 +249,8 @@ function serveStaticFile(res, filePath, asDownload = false) {
       'Cache-Control': ext === '.html' ? 'no-cache' : 'public, max-age=60',
     };
     if (asDownload) {
-      headers['Content-Disposition'] = `attachment; filename="${path.basename(filePath)}"`;
+      const safeName = path.basename(filePath).replace(/["\r\n]/g, '_');
+      headers['Content-Disposition'] = `attachment; filename="${safeName}"`;
     }
     res.writeHead(200, headers);
     fs.createReadStream(filePath).pipe(res);
@@ -329,7 +368,12 @@ function applyEvent(event) {
 const server = http.createServer(async (req, res) => {
   try {
     const reqUrl = new URL(req.url || '/', `http://${req.headers.host || `${HOST}:${PORT}`}`);
-    const pathname = decodeURIComponent(reqUrl.pathname);
+    let pathname;
+    try {
+      pathname = decodeURIComponent(reqUrl.pathname);
+    } catch (_) {
+      return sendJson(res, 400, { error: 'Malformed request path' });
+    }
 
     // Health check
     if (pathname === '/api/health') {
@@ -361,13 +405,22 @@ const server = http.createServer(async (req, res) => {
       res.write(`event: state\ndata: ${JSON.stringify(sanitizeObject({ state: snapshot, serverTime: Date.now() }))}\n\n`);
       sseClients.add(res);
       req.on('close', () => sseClients.delete(res));
+      res.on('error', () => sseClients.delete(res));
       return;
     }
 
     // Reporter event ingestion
     if (pathname === '/api/events' && req.method === 'POST') {
       const raw = await readRequestBody(req);
-      const event = JSON.parse(raw || '{}');
+      let event;
+      try {
+        event = JSON.parse(raw || '{}');
+      } catch (_) {
+        return sendJson(res, 400, { error: 'Invalid JSON payload' });
+      }
+      if (!event || typeof event !== 'object' || Array.isArray(event)) {
+        return sendJson(res, 400, { error: 'Event payload must be a JSON object' });
+      }
       applyEvent(event);
       return sendJson(res, 200, { ok: true });
     }
@@ -436,7 +489,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     // Safe artifact serving (screenshots, videos, traces) — strictly confined to test-results/ & playwright-report/
-    if (pathname === '/api/artifacts' && req.method === 'GET') {
+    if (pathname === '/api/artifacts' && (req.method === 'GET' || req.method === 'HEAD')) {
       const relPath = reqUrl.searchParams.get('path') || '';
       if (!relPath || relPath.includes('\0')) {
         return sendJson(res, 400, { error: 'Invalid artifact path' });
@@ -455,16 +508,19 @@ const server = http.createServer(async (req, res) => {
       let body = {};
       try { body = raw ? JSON.parse(raw) : {}; } catch (_) { body = {}; }
       const sourcePath = body.path || process.env.SELENIUM_HISTORY_PATH || DEFAULT_SELENIUM_HISTORY;
+      if (typeof sourcePath !== 'string' || !sourcePath.toLowerCase().endsWith('.json')) {
+        return sendJson(res, 400, { error: 'sourcePath must point to a .json file' });
+      }
       const summary = importSeleniumHistory(sourcePath);
       broadcast('history:updated', summary);
       return sendJson(res, 200, summary);
     }
 
     // Static serving of Playwright's native HTML report
-    if (pathname === '/playwright-report' || pathname === '/playwright-report/') {
+    if ((pathname === '/playwright-report' || pathname === '/playwright-report/') && (req.method === 'GET' || req.method === 'HEAD')) {
       return serveStaticFile(res, path.join(PLAYWRIGHT_REPORT_DIR, 'index.html'));
     }
-    if (pathname.startsWith('/playwright-report/')) {
+    if (pathname.startsWith('/playwright-report/') && (req.method === 'GET' || req.method === 'HEAD')) {
       const sub = pathname.slice('/playwright-report/'.length);
       const target = path.resolve(PLAYWRIGHT_REPORT_DIR, sub);
       if (!isInsideDir(target, PLAYWRIGHT_REPORT_DIR)) {
@@ -475,6 +531,7 @@ const server = http.createServer(async (req, res) => {
 
     sendJson(res, 404, { error: 'Not found' });
   } catch (err) {
+    if (res.writableEnded || res.destroyed) return;
     sendJson(res, 500, { error: redactString(err.message || 'Internal error', 300) });
   }
 });
@@ -489,6 +546,12 @@ setInterval(() => {
     }
   }
 }, 15_000).unref();
+
+server.on('error', (err) => {
+  // eslint-disable-next-line no-console
+  console.error(`[dashboard] Server failed to start on http://${HOST}:${PORT}: ${err.message}`);
+  process.exit(1);
+});
 
 server.listen(PORT, HOST, () => {
   // eslint-disable-next-line no-console

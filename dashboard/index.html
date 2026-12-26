@@ -1105,6 +1105,7 @@
                 <select id="srStatusFilter" class="filter-select" style="min-width:130px;padding:5px 28px 5px 8px">
                   <option value="">All Status</option>
                   <option value="failed">Failed</option>
+                  <option value="interrupted">Interrupted</option>
                   <option value="flaky">Flaky</option>
                   <option value="running">Running</option>
                   <option value="passed">Passed</option>
@@ -1141,6 +1142,7 @@
                   <option value="passed">Pass</option>
                   <option value="flaky">Flaky</option>
                   <option value="failed">Fail</option>
+                  <option value="interrupted">Interrupted</option>
                   <option value="skipped">Skip</option>
                   <option value="blocked">Blocked</option>
                 </select>
@@ -1614,6 +1616,7 @@
             if (p.environments) liveState.environments = p.environments;
             if (p.browsersSummary) liveState.browsersSummary = p.browsersSummary;
             if (p.duration !== undefined) liveState.duration = p.duration;
+            liveState.lastUpdated = Date.now();
             if (Array.isArray(p.envBrowserMatrix)) liveState.envBrowserMatrix = p.envBrowserMatrix;
             if (Array.isArray(p.timelineItems) && p.timelineItems.length) {
               if (!Array.isArray(liveState.timeline)) liveState.timeline = [];
@@ -1644,6 +1647,17 @@
             const p = JSON.parse(e.data || '{}');
             if (!liveState || !p.log) return;
             liveState.logs = [...(liveState.logs || []), p.log].slice(-500);
+            if (activeView === 'logs' && $('logSourceSelect').value === 'sse' && $('autoRefresh').checked) renderLogsView();
+          });
+          sse.addEventListener('run:error', (e) => {
+            const p = JSON.parse(e.data || '{}');
+            if (!liveState) return;
+            if (p.error) liveState.errors = [...(liveState.errors || []), p.error];
+            if (p.log) {
+              liveState.logs = [...(liveState.logs || []), p.log].slice(-500);
+              pushDrawer('error', p.log.message);
+              toast(p.log.message.slice(0, 120), 'error');
+            }
             if (activeView === 'logs' && $('logSourceSelect').value === 'sse' && $('autoRefresh').checked) renderLogsView();
           });
           sse.addEventListener('history:updated', () => loadInitial());
@@ -1696,7 +1710,7 @@
           if (activeView === 'live') { renderLiveExecution(); renderLiveCharts(); }
           if (activeView === 'logs') renderLogsView();
           if (activeView === 'archives') renderArchives();
-          renderAllCharts();
+          if (activeView === 'dashboard' || activeView === 'smart-report') renderAllCharts();
         }
 
         // ── VIEW 0: DEDICATED LIVE EXECUTION MONITOR (always reads liveState only) ──
@@ -2017,7 +2031,7 @@
           const total = tests.length;
           const cleanPassed = tests.filter((t) => t.status === 'passed').length;
           const flaky = tests.filter((t) => t.status === 'flaky').length;
-          const failed = tests.filter((t) => t.status === 'failed').length;
+          const failed = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted').length;
           const running = tests.filter((t) => t.status === 'running').length;
           const retrying = tests.filter((t) => t.status === 'retrying').length;
           const queued = tests.filter((t) => t.status === 'queued' || t.status === 'pending').length;
@@ -2082,7 +2096,7 @@
             b.total++; b.dur += t.duration || 0;
             if (t.status === 'passed') b.p++;
             else if (t.status === 'flaky') b.fl++;
-            else if (t.status === 'failed') b.f++;
+            else if (t.status === 'failed' || t.status === 'interrupted') b.f++;
             else if (t.status === 'running' || t.status === 'retrying') b.r++;
             else if (t.status === 'skipped' || t.status === 'blocked') b.sk++;
             else b.q++;
@@ -2156,7 +2170,14 @@
           `).join('') : '<tr><td colspan="3" class="text-secondary">No history yet.</td></tr>';
 
           // Stability Index across current run tests (flaky/retried highlighted)
-          const stabilityItems = [...tests].sort((a, b) => ((b.maxRetrySeen || 0) - (a.maxRetrySeen || 0)) || (a.status === 'failed' ? -1 : 1)).slice(0, 12);
+          const stabilityItems = [...tests]
+            .sort(
+              (a, b) =>
+                ((b.maxRetrySeen || 0) - (a.maxRetrySeen || 0)) ||
+                ((a.status === 'failed' || a.status === 'interrupted' ? 0 : 1) -
+                  (b.status === 'failed' || b.status === 'interrupted' ? 0 : 1)),
+            )
+            .slice(0, 12);
           $('stabilityGrid').innerHTML = stabilityItems.length ? stabilityItems.map((t) => {
             const score = t.status === 'failed' ? 0 : t.status === 'flaky' ? 50 : (t.maxRetrySeen || 0) > 0 ? 75 : 100;
             const color = score === 100 ? 'var(--neon-green)' : score >= 50 ? 'var(--neon-yellow)' : 'var(--neon-red)';
@@ -2194,7 +2215,7 @@
           const tests = getActiveTests();
           const passed = tests.filter((t) => t.status === 'passed').length;
           const flaky = tests.filter((t) => t.status === 'flaky').length;
-          const failed = tests.filter((t) => t.status === 'failed').length;
+          const failed = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted').length;
           const skipped = tests.filter((t) => t.status === 'skipped').length;
           const blocked = tests.filter((t) => t.status === 'blocked').length;
           const running = tests.filter((t) => t.status === 'running' || t.status === 'retrying').length;
@@ -2222,7 +2243,7 @@
           $('srDur').textContent = fmtDur(run?.duration || tests.reduce((a, t) => a + (t.duration || 0), 0));
 
           // Real Data-Driven Failure Insights (zero hardcoded percentages!)
-          const failedTests = tests.filter((t) => t.status === 'failed');
+          const failedTests = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted');
           const insights = [];
           if (!failedTests.length && executed > 0) {
             insights.push(`<li class="text-green">All ${executed} executed test(s) passed cleanly with zero terminal failures.</li>`);
@@ -2267,7 +2288,7 @@
 
         // ── VIEW 3: BLACK BOX (INLINE SCREENSHOTS, TRACE & ERROR PREVIEW) ───────
         function renderBlackBox() {
-          const anomalies = getActiveTests().filter((t) => t.status === 'failed' || t.status === 'flaky');
+          const anomalies = getActiveTests().filter((t) => t.status === 'failed' || t.status === 'interrupted' || t.status === 'flaky');
           $('failureList').innerHTML = anomalies.length ? anomalies.map((t) => {
             const rawAtts = (t.attachments || []).filter((a) => a.path);
             const atts = rawAtts.length ? rawAtts : (t.attempts || []).flatMap((a) => (a.attachments || []).filter((x) => x.path));
@@ -2313,7 +2334,7 @@
           const stF = $('opsStatusFilter').value;
           const brF = bSel.value;
           const fileF = $('opsFileFilter').value.trim().toLowerCase();
-          const order = { running: 0, retrying: 1, failed: 2, flaky: 3, queued: 4, passed: 5, blocked: 6, skipped: 7 };
+          const order = { running: 0, retrying: 1, failed: 2, interrupted: 2, flaky: 3, queued: 4, passed: 5, blocked: 6, skipped: 7 };
 
           const rows = all.filter((t) => {
             if (stF && t.status !== stF) return false;
@@ -2488,8 +2509,8 @@
           const opts = allRows.map((r) => `<option value="${esc(r.runId)}">[${r.source}] ${esc(r.runId)} (${r.environment}, ${r.passPercentage}%)</option>`).join('');
           const oldB = $('cmpBase').value; const oldT = $('cmpTarget').value;
           $('cmpBase').innerHTML = opts; $('cmpTarget').innerHTML = opts;
-          if (oldB) $('cmpBase').value = oldB;
-          if (oldT) $('cmpTarget').value = oldT;
+          if (oldB && allRows.some((r) => r.runId === oldB)) $('cmpBase').value = oldB;
+          if (oldT && allRows.some((r) => r.runId === oldT)) $('cmpTarget').value = oldT;
           else if (allRows.length >= 2) { $('cmpTarget').value = allRows[0].runId; $('cmpBase').value = allRows[1].runId; }
 
           $('archiveTable').innerHTML = rows.length ? rows.map((r) => `
@@ -2518,7 +2539,10 @@
         // ── VIEW 8: JENKINS ─────────────────────────────────────────────────────
         function renderJenkinsJobs() {
           const jobs = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
-          $('jenkinsJobsBody').innerHTML = jobs.length ? jobs.map((j, i) => `
+          const safeUrl = (u) => (/^https?:\/\//i.test(String(u || '').trim()) ? String(u).trim().replace(/\/+$/, '') : '');
+          $('jenkinsJobsBody').innerHTML = jobs.length ? jobs.map((j, i) => {
+            const base = safeUrl(j.url);
+            return `
             <tr>
               <td class="text-green"><i class="fas fa-circle"></i></td>
               <td class="text-blue"><i class="fas fa-sun"></i></td>
@@ -2526,9 +2550,9 @@
               <td>${esc(j.env)}</td>
               <td>${esc(j.suite)}</td>
               <td>—</td>
-              <td><a class="btn-action sm" href="${esc(j.url)}/job/${encodeURIComponent(j.job)}" target="_blank" rel="noopener">OPEN</a> <button class="btn-action sm red" data-del-job="${i}">REMOVE</button></td>
-            </tr>
-          `).join('') : '<tr><td colspan="7" class="text-secondary" style="text-align:center;padding:24px">No Jenkins jobs configured yet. Click "CONFIGURE / RUN BUILD" to add your Jenkins job URL (or run locally via <code>npm run test:regression</code>).</td></tr>';
+              <td>${base ? `<a class="btn-action sm" href="${esc(base)}/job/${encodeURIComponent(j.job)}" target="_blank" rel="noopener">OPEN</a>` : '<span class="text-red">Invalid URL</span>'} <button class="btn-action sm red" data-del-job="${i}">REMOVE</button></td>
+            </tr>`;
+          }).join('') : '<tr><td colspan="7" class="text-secondary" style="text-align:center;padding:24px">No Jenkins jobs configured yet. Click "CONFIGURE / RUN BUILD" to add your Jenkins job URL (or run locally via <code>npm run test:regression</code>).</td></tr>';
           $('jenkinsJobsBody').querySelectorAll('[data-del-job]').forEach((b) => {
             b.addEventListener('click', () => {
               const list = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
@@ -2564,7 +2588,7 @@
               datasets: [
                 { label: 'Passed', data: hist.map((r) => r.passed), borderColor: '#00ff41', backgroundColor: 'rgba(0,255,65,0.12)', fill: true, tension: 0.35, yAxisID: 'y' },
                 { label: 'Failed', data: hist.map((r) => r.failed), borderColor: '#ff0055', tension: 0.35, yAxisID: 'y' },
-                { label: 'Avg Duration (s)', data: hist.map((r) => Number(((r.duration || 0) / 1000).toFixed(1))), borderColor: '#fcee0a', borderDash: [5, 5], tension: 0.35, yAxisID: 'y1' },
+                { label: 'Duration (s)', data: hist.map((r) => Number(((r.duration || 0) / 1000).toFixed(1))), borderColor: '#fcee0a', borderDash: [5, 5], tension: 0.35, yAxisID: 'y1' },
               ],
             },
             options: {
@@ -2738,10 +2762,12 @@
           const run = getActiveRun();
           if (!run) return toast('No run to export', 'error');
           const blob = new Blob([JSON.stringify(run, null, 2)], { type: 'application/json' });
+          const blobUrl = URL.createObjectURL(blob);
           const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
+          a.href = blobUrl;
           a.download = `${run.runId || 'chat360-report'}.json`;
           a.click();
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
           toast('Exported report JSON');
         }
         $('btnExport').addEventListener('click', exportActiveJson);
@@ -2749,9 +2775,11 @@
         $('btnRunBuild').addEventListener('click', () => $('buildModal').classList.add('open'));
         $('btnOpenBuildFromTab').addEventListener('click', () => $('buildModal').classList.add('open'));
         $('buildModalClose').addEventListener('click', () => $('buildModal').classList.remove('open'));
+        $('buildModal').addEventListener('click', (e) => { if (e.target.id === 'buildModal') $('buildModal').classList.remove('open'); });
         $('btnSaveJenkinsJob').addEventListener('click', () => {
-          const url = $('jenkinsUrl').value.trim(); const job = $('jenkinsJob').value.trim();
+          const url = $('jenkinsUrl').value.trim().replace(/\/+$/, ''); const job = $('jenkinsJob').value.trim();
           if (!url || !job) return toast('Enter Jenkins URL and Job Name', 'error');
+          if (!/^https?:\/\//i.test(url)) return toast('Jenkins URL must start with http:// or https://', 'error');
           const list = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
           list.push({ url, job, env: $('jenkinsEnv').value, suite: $('jenkinsSuite').value });
           localStorage.setItem('chat360_jenkins_jobs', JSON.stringify(list));
@@ -2763,6 +2791,7 @@
           const url = $('jenkinsUrl').value.trim().replace(/\/+$/, '');
           const job = $('jenkinsJob').value.trim();
           if (!url || !job) return toast('Enter Jenkins URL and Job Name', 'error');
+          if (!/^https?:\/\//i.test(url)) return toast('Jenkins URL must start with http:// or https://', 'error');
           window.open(`${url}/job/${encodeURIComponent(job)}`, '_blank', 'noopener');
         });
 
@@ -2841,6 +2870,7 @@
           e.stopPropagation();
           $('debugConsoleDrawer').classList.add('collapsed');
           $('debugConsoleDrawer').classList.remove('expanded');
+          $('drawerExpandBtn').innerHTML = '&#9650; Expand';
         });
         $('drawerClearBtn').addEventListener('click', (e) => {
           e.stopPropagation();

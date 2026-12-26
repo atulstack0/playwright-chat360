@@ -9,11 +9,24 @@
  * Playwright custom-reporter docs: https://playwright.dev/docs/test-reporters#custom-reporters
  */
 const { getDataProperty, getCurrentEnvironment, getBaseUrl } = require('../config/environment');
+const { FrameworkConstants } = require('../config/constants');
+
+function isValidWebhookUrl(rawUrl) {
+  if (!rawUrl) return false;
+  try {
+    const parsed = new URL(String(rawUrl));
+    if (parsed.protocol === 'https:') return true;
+    return parsed.protocol === 'http:' && (parsed.hostname === '127.0.0.1' || parsed.hostname === 'localhost');
+  } catch (_) {
+    return false;
+  }
+}
 
 class SlackReporter {
   constructor() {
     this.results = [];
     this.startTime = Date.now();
+    this.isListOnly = process.argv.includes('--list');
   }
 
   printsToStdio() {
@@ -26,21 +39,27 @@ class SlackReporter {
   }
 
   onTestEnd(test, result) {
+    if (this.isListOnly) return;
     // keep only the final attempt of each test
-    const isFinal = result.status === 'passed' || result.status === 'skipped' || result.retry >= test.retries;
+    const isFinal =
+      result.status === 'passed' ||
+      result.status === 'skipped' ||
+      result.status === 'interrupted' ||
+      result.retry >= test.retries;
     if (!isFinal) return;
     this.results.push({
-      title: test.titlePath().slice(2).join(' › '),
+      title: (test.titlePath().length > 3 ? test.titlePath().slice(3) : test.titlePath().slice(2)).join(' › '),
       file: test.location.file.split(/[\\/]tests[\\/]/).pop(),
       status: result.status,
       expected: test.expectedStatus,
-      flaky: result.status === 'passed' && result.retry > 0,
+      flaky: result.status === test.expectedStatus && result.status !== 'skipped' && result.retry > 0,
       duration: result.duration,
       error: result.error && result.error.message ? result.error.message.split('\n')[0] : undefined,
     });
   }
 
   async onEnd(result) {
+    if (this.isListOnly) return;
     const passed = this.results.filter((r) => r.status === r.expected && r.status !== 'skipped');
     const failed = this.results.filter((r) => r.status !== r.expected && r.status !== 'skipped');
     const skipped = this.results.filter((r) => r.status === 'skipped');
@@ -53,9 +72,10 @@ class SlackReporter {
         `in ${seconds}s (env=${getCurrentEnvironment()}, overall=${result.status})`,
     );
 
-    const enabled = String(process.env.SLACK_NOTIFICATION_ENABLED || 'false').toLowerCase().startsWith('true');
+    if (process.env.SELFTEST === 'true') return;
+    const enabled = FrameworkConstants.SLACK_NOTIFICATION_ENABLED;
     const webhookUrl = getDataProperty('slack.webhook.url');
-    if (!enabled || !webhookUrl || !String(webhookUrl).startsWith('http')) return;
+    if (!enabled || !isValidWebhookUrl(webhookUrl)) return;
 
     const ok = failed.length === 0 && result.status === 'passed';
     const failureLines = failed
@@ -88,6 +108,7 @@ class SlackReporter {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(10_000),
       });
       // eslint-disable-next-line no-console
       console.log(`[slack] notification ${response.ok ? 'sent' : `failed (${response.status})`}`);

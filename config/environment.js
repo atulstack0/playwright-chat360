@@ -120,34 +120,65 @@ function toEnvVarName(key) {
   return key.toUpperCase().replace(/[^A-Z0-9]/g, '_');
 }
 
+function readEnvProperty(key) {
+  const fromEnv = process.env[toEnvVarName(key)];
+  return fromEnv !== undefined && fromEnv !== '' ? fromEnv : undefined;
+}
+
+function readFileProperty(key) {
+  if (process.env.SELFTEST === 'true' && !process.env.DATA_FILE) return undefined;
+  const fromFile = loadDataFile()[key];
+  return fromFile !== undefined && fromFile !== '' ? fromFile : undefined;
+}
+
 /**
- * Reads a "data.properties" value (credentials & friends).
+ * Reads a "data.properties" value (credentials & friends), checking `.env` / process.env
+ * first and falling back to DATA_FILE (default: C:\data.properties).
  * Per-environment keys (e.g. production.chat360.superadmin.email) resolve to
  * PRODUCTION_CHAT360_SUPERADMIN_EMAIL.
  */
 function getDataProperty(key, defaultValue) {
-  const fromEnv = process.env[toEnvVarName(key)];
-  if (fromEnv !== undefined && fromEnv !== '') return fromEnv;
-  const fromFile = loadDataFile()[key];
-  if (fromFile !== undefined && fromFile !== '') return fromFile;
-  return defaultValue;
+  return readEnvProperty(key) ?? readFileProperty(key) ?? defaultValue;
 }
 
 /** Same as getDataProperty, but fails fast with an actionable message (replaces the Java NPE). */
 function requireDataProperty(key) {
   const value = getDataProperty(key);
   if (value === undefined) {
+    const file = process.env.DATA_FILE || DEFAULT_DATA_FILE;
     throw new Error(
       `Missing required data property "${key}". Set env var ${toEnvVarName(key)} ` +
-        `(see .env.example) or provide it via DATA_FILE.`,
+        `in .env or provide it in ${file}.`,
     );
   }
   return value;
 }
 
+/**
+ * Resolves a required data property across candidate keys: checks `.env` / process.env for
+ * every candidate before falling back to DATA_FILE (default: C:\data.properties).
+ */
+function requireDataPropertyAny(keys) {
+  const list = Array.isArray(keys) ? keys : [keys];
+  for (const key of list) {
+    const value = readEnvProperty(key);
+    if (value !== undefined) return value;
+  }
+  for (const key of list) {
+    const value = readFileProperty(key);
+    if (value !== undefined) return value;
+  }
+  const file = process.env.DATA_FILE || DEFAULT_DATA_FILE;
+  throw new Error(
+    `Missing required data property (${list.map((k) => `"${k}"`).join(' or ')}). ` +
+      `Set ${list.map(toEnvVarName).join(' or ')} in .env or provide it in ${file}.`,
+  );
+}
+
 /** Convenience: base URL for the active environment. */
 function getBaseUrl() {
-  return getDataProperty('chat360.url') || getConfigProperty(`${getCurrentEnvironment()}.url`);
+  const url = getDataProperty('chat360.url') || getConfigProperty(`${getCurrentEnvironment()}.url`) || '';
+  return url.replace(/\/+$/, '');
 }
 
 module.exports = {
@@ -157,6 +188,7 @@ module.exports = {
   getConfigProperty,
   getDataProperty,
   requireDataProperty,
+  requireDataPropertyAny,
   getBaseUrl,
   toEnvVarName,
 };

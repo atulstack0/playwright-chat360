@@ -156,8 +156,19 @@ class BasePage {
     try {
       await locator.click({ timeout });
     } catch (error) {
-      logger.warn('Regular click failed ({}), retrying with JavaScript click', String(error.message).split('\n')[0]);
-      await locator.evaluate((node) => node.click());
+      const msg = String(error && error.message ? error.message : error);
+      const isIntercepted = /intercepts pointer events|obscur|subtree intercepts|receive pointer events/i.test(msg);
+      if (!isIntercepted) throw error;
+      logger.warn('Regular click intercepted ({}), retrying with JavaScript click', msg.split('\n')[0]);
+      await locator.evaluate((node) => {
+        if (typeof node.click === 'function') {
+          node.click();
+        } else {
+          const clickable = node.closest('button, a, [role="button"]');
+          if (clickable && typeof clickable.click === 'function') clickable.click();
+          else node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+        }
+      });
     }
   }
 
@@ -165,14 +176,22 @@ class BasePage {
   async clickWithJS(target, timeout = TIMEOUTS.LONG_WAIT) {
     const locator = this.loc(target);
     await locator.waitFor({ state: 'attached', timeout });
-    await locator.evaluate((node) => node.click());
+    await locator.evaluate((node) => {
+      if (typeof node.click === 'function') {
+        node.click();
+      } else {
+        const clickable = node.closest('button, a, [role="button"]');
+        if (clickable && typeof clickable.click === 'function') clickable.click();
+        else node.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, view: window }));
+      }
+    });
   }
 
   /** Helper.sendKeysWithClear – wait, clear, type. `fill` also dispatches the `input` events React needs. */
   async type(target, text, timeout = TIMEOUTS.LONG_WAIT) {
     const locator = this.loc(target);
     await locator.waitFor({ state: 'visible', timeout });
-    await locator.fill(text ?? '');
+    await locator.fill(String(text ?? ''));
   }
 
   /** Types key-by-key (use for masked/auto-complete inputs that react to key events). */
@@ -219,8 +238,9 @@ class BasePage {
     }
   }
 
-  async exists(selector) {
-    return (await this.all(selector).count()) > 0;
+  async exists(target) {
+    const locator = typeof target === 'string' ? this.all(target) : target;
+    return (await locator.count()) > 0;
   }
 
   // ── Page-level utilities ──────────────────────────────────────────────────
@@ -242,12 +262,17 @@ class BasePage {
   /** Helper.checkForCaptcha – marks the running test as *skipped* when a CAPTCHA blocks automation. */
   async checkForCaptcha() {
     logger.info('Checking for CAPTCHA');
-    await this.el("//iframe[contains(@src, 'google.com/recaptcha')]")
-      .waitFor({ state: 'attached', timeout: TIMEOUTS.SMALL_WAIT })
+    const captchaSelector =
+      "//iframe[contains(@src, 'google.com/recaptcha') or contains(@src, 'hcaptcha.com') or contains(@src, 'challenges.cloudflare.com')] | " +
+      "//div[contains(@class, 'g-recaptcha') or contains(@class, 'h-captcha') or contains(@class, 'cf-turnstile')]";
+    await this.el(captchaSelector)
+      .waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT })
       .catch(() => {});
-    const frames = await this.all("//iframe[contains(@src, 'google.com/recaptcha')]").count();
-    const dialogs = await this.all("//div[@role='dialog']").count();
-    if (frames > 0 || dialogs > 0) {
+    const captchaCount = await this.all(captchaSelector).count();
+    const challengeDialogCount = await this.all(
+      "//div[@role='dialog'][.//iframe[contains(@src,'recaptcha') or contains(@src,'hcaptcha') or contains(@src,'captcha')] or contains(translate(.,'CAPTCHA','captcha'),'verify you are human') or contains(translate(.,'CAPTCHA','captcha'),'captcha')]",
+    ).count();
+    if (captchaCount > 0 || challengeDialogCount > 0) {
       logger.error('CAPTCHA detected! Skipping the test.');
       test.skip(true, 'Test skipped because CAPTCHA appeared.');
     }

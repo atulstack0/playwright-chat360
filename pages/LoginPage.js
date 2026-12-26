@@ -75,7 +75,7 @@ class LoginPage extends BasePage {
    * login returns immediately instead of always burning the 10 s Selenium wait.
    */
   async getLoginStatus() {
-    const timeout = TIMEOUTS.MEDIUM_WAIT;
+    const timeout = TIMEOUTS.EXPLICIT_WAIT;
     const authenticatedUrlPattern = /\/(home|bots|dashboard|campaign|live-chats)/;
     const outcome = await Promise.any([
       this.notificationDescription.waitFor({ state: 'visible', timeout }).then(() => 'toast'),

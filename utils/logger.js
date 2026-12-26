@@ -17,6 +17,7 @@ const LEVELS = { trace: 0, debug: 1, info: 2, warn: 3, error: 4 };
 const ACTIVE_LEVEL = LEVELS[String(process.env.LOG_LEVEL || 'info').toLowerCase()] ?? LEVELS.info;
 const LOG_DIR = path.resolve(__dirname, '..', 'logs');
 const LOG_FILE = path.join(LOG_DIR, 'automation.log');
+const MAX_LOG_BYTES = 5 * 1024 * 1024; // 5 MB simple rotation
 
 let dirReady = false;
 function ensureLogDir() {
@@ -26,6 +27,16 @@ function ensureLogDir() {
     dirReady = true;
   } catch (_) {
     /* logging must never break a test */
+  }
+}
+
+function rotateLogIfNeeded() {
+  try {
+    if (fs.existsSync(LOG_FILE) && fs.statSync(LOG_FILE).size >= MAX_LOG_BYTES) {
+      fs.renameSync(LOG_FILE, `${LOG_FILE}.1`);
+    }
+  } catch (_) {
+    /* rotation is best-effort – never break a test */
   }
 }
 
@@ -56,6 +67,7 @@ function write(level, message, args) {
   (level === 'error' ? console.error : level === 'warn' ? console.warn : console.log)(line);
   try {
     ensureLogDir();
+    rotateLogIfNeeded();
     fs.appendFileSync(LOG_FILE, line + '\n');
   } catch (_) {
     /* ignore */
@@ -98,13 +110,17 @@ const logger = {
       /* not available */
     }
     write('info', '▶ {}', [name]);
-    if (test && typeof test.step === 'function') {
+    let insideTest = false;
+    if (test && typeof test.info === 'function') {
       try {
-        return await test.step(name, body);
-      } catch (error) {
-        if (/outside of the test|test\.step\(\)/i.test(String(error && error.message))) return body();
-        throw error;
+        test.info();
+        insideTest = true;
+      } catch (_) {
+        insideTest = false;
       }
+    }
+    if (insideTest && typeof test.step === 'function') {
+      return test.step(name, body);
     }
     return body();
   },

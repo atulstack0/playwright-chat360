@@ -27,7 +27,27 @@ function writeJsonAtomic(filePath, data) {
   ensureDirs();
   const tmp = `${filePath}.${process.pid}.${Date.now()}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(data, null, 2), 'utf8');
-  fs.renameSync(tmp, filePath);
+  let lastErr;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    try {
+      fs.renameSync(tmp, filePath);
+      return;
+    } catch (err) {
+      lastErr = err;
+      if (err && (err.code === 'EPERM' || err.code === 'EACCES' || err.code === 'EBUSY') && attempt < 4) {
+        const delayMs = 15 * (attempt + 1);
+        Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, delayMs);
+        continue;
+      }
+      break;
+    }
+  }
+  try {
+    fs.unlinkSync(tmp);
+  } catch (_) {
+    /* ignore cleanup failure */
+  }
+  throw lastErr;
 }
 
 function readJsonSafe(filePath, fallback) {
@@ -64,6 +84,7 @@ function summarizeRun(run) {
     flaky: run.summary?.flaky || 0,
     retried: run.summary?.retried || 0,
     blocked: run.summary?.blocked || 0,
+    interrupted: run.summary?.interrupted || 0,
     passPercentage: run.summary?.passPercentage ?? 0,
   };
 }
@@ -113,16 +134,19 @@ function loadRun(runId) {
 
 function filterHistory(filters = {}) {
   const { runs } = loadHistory();
+  const fromTs = filters.dateFrom ? new Date(filters.dateFrom).getTime() : NaN;
+  const rawTo = filters.dateTo ? String(filters.dateTo).trim() : '';
+  const toTs = rawTo ? new Date(rawTo.includes('T') ? rawTo : `${rawTo}T23:59:59.999Z`).getTime() : NaN;
   return runs.filter((r) => {
-    if (filters.environment && r.environment.toLowerCase() !== filters.environment.toLowerCase()) return false;
-    if (filters.suite && !r.suites.some((s) => s.toLowerCase().includes(filters.suite.toLowerCase())) &&
+    if (filters.environment && String(r.environment || '').toLowerCase() !== filters.environment.toLowerCase()) return false;
+    if (filters.suite && !(r.suites || []).some((s) => s.toLowerCase().includes(filters.suite.toLowerCase())) &&
         !String(r.suiteLabel || '').toLowerCase().includes(filters.suite.toLowerCase())) return false;
     if (filters.browser && !(r.browsers || []).some((b) => b.toLowerCase().includes(filters.browser.toLowerCase()))) return false;
-    if (filters.runId && !r.runId.toLowerCase().includes(filters.runId.toLowerCase())) return false;
+    if (filters.runId && !String(r.runId || '').toLowerCase().includes(filters.runId.toLowerCase())) return false;
     if (filters.buildNumber && !String(r.buildNumber || '').toLowerCase().includes(filters.buildNumber.toLowerCase())) return false;
     if (filters.source && r.source !== filters.source) return false;
-    if (filters.dateFrom && r.startTime && r.startTime < new Date(filters.dateFrom).getTime()) return false;
-    if (filters.dateTo && r.startTime && r.startTime > new Date(filters.dateTo + 'T23:59:59.999Z').getTime()) return false;
+    if (!Number.isNaN(fromTs) && r.startTime && r.startTime < fromTs) return false;
+    if (!Number.isNaN(toTs) && r.startTime && r.startTime > toTs) return false;
     return true;
   });
 }
@@ -143,11 +167,11 @@ function compareRuns(baseId, targetId) {
 
   const baseMap = new Map();
   for (const t of base.tests || []) {
-    baseMap.set(`${t.suite}::${t.title}`, t);
+    baseMap.set(`${t.suite}::${t.browser || 'chrome'}::${t.title}`, t);
   }
   const targetMap = new Map();
   for (const t of target.tests || []) {
-    targetMap.set(`${t.suite}::${t.title}`, t);
+    targetMap.set(`${t.suite}::${t.browser || 'chrome'}::${t.title}`, t);
   }
 
   const newlyFailing = [];
@@ -208,8 +232,11 @@ function importSeleniumHistory(seleniumHistoryPath) {
   let imported = 0;
   let skipped = 0;
 
-  for (const exec of executions) {
-    const runId = `selenium_${exec.id || Date.parse(exec.timestamp)}`;
+  for (let idx = 0; idx < executions.length; idx += 1) {
+    const exec = executions[idx];
+    const parsedTs = Date.parse(exec.timestamp);
+    const idSuffix = exec.id || (Number.isFinite(parsedTs) ? parsedTs : `unknown_${idx}`);
+    const runId = `selenium_${idSuffix}`;
     const existing = loadRun(runId);
     if (existing) {
       skipped += 1;

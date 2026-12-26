@@ -9,7 +9,13 @@
  * example while Playwright lists tests) never fails when secrets are absent –
  * they are only required when a test actually reads them.
  */
-const { getDataProperty, requireDataProperty, getCurrentEnvironment, getConfigProperty } = require('./environment');
+const {
+  getBaseUrl,
+  getDataProperty,
+  requireDataPropertyAny,
+  getCurrentEnvironment,
+  getConfigProperty,
+} = require('./environment');
 
 const SECOND = 1000;
 
@@ -84,15 +90,15 @@ const TEMPLATE_DEFAULTS = Object.freeze({
     'If you did not initiate this request, please contact our support team immediately.',
     
   UTILITY_TEMPLATE_MSG:
-'Hi {{1}},\n'+
-'Your Bajaj Life policy 007:\n'+
-'Premium: 0rs\n'+
-'Due: {{2}}'+
-'Your cover stays active till 27 Jan 2027.' +
-'Tap Pay Premium to renew.' +
-'Bajaj Life never asks for your OTP, PIN or password. Please ignore this message if you have already paid'+
-'Pay Premium Now' +
-'If this wasnt you, relax - its just our QA bots doing their thing.',
+    'Hi {{1}},\n' +
+    'Your Bajaj Life policy 007:\n' +
+    'Premium: 0rs\n' +
+    'Due: {{2}}\n' +
+    'Your cover stays active till 27 Jan 2027.\n' +
+    'Tap Pay Premium to renew.\n' +
+    'Bajaj Life never asks for your OTP, PIN or password. Please ignore this message if you have already paid.\n' +
+    'Pay Premium Now\n' +
+    'If this wasnt you, relax - its just our QA bots doing their thing.',
 
   AUTH_TEMPLATE_MSG:
     'Hi {{1}}, \n' +
@@ -119,20 +125,21 @@ const FrameworkConstants = {
     return getCurrentEnvironment();
   },
   get SLACK_NOTIFICATION_ENABLED() {
-    return String(process.env.SLACK_NOTIFICATION_ENABLED || 'false').toLowerCase().startsWith('true');
+    return String(process.env.SLACK_NOTIFICATION_ENABLED || 'false').trim().toLowerCase() === 'true';
   },
 
-  /** `chat360.url` data property – falls back to the URL of the selected environment. */
+  /** `chat360.url` data property – falls back to the URL of the selected environment (trailing slash stripped). */
   get CHAT360_APP_BASE_URL() {
-    return getDataProperty('chat360.url') || getConfigProperty(`${getCurrentEnvironment()}.url`);
+    return getBaseUrl();
   },
 
-  // Login credentials (change once, applies to every test)
+  // Login credentials: check .env / process.env first, then fall back to C:\data.properties
+  // (supports both unprefixed `chat360.atac.*` and `<env>.chat360.atac.*` keys).
   get LOGIN_EMAIL() {
-    return requireDataProperty('chat360.atac.email');
+    return requireDataPropertyAny(['chat360.atac.email', `${getCurrentEnvironment()}.chat360.atac.email`]);
   },
   get LOGIN_PASSWORD() {
-    return requireDataProperty('chat360.atac.password');
+    return requireDataPropertyAny(['chat360.atac.password', `${getCurrentEnvironment()}.chat360.atac.password`]);
   },
 
   // Business number / phone-number-id / agent
