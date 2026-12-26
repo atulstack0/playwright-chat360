@@ -8,7 +8,8 @@ const { LoginPage } = require('../../pages/LoginPage');
 const { BasePage } = require('../../pages/BasePage');
 const { performValidLogin, ensureLoggedIn } = require('../../utils/login-helper');
 const { AuthApi, RoomApi } = require('../../api/chat360-api');
-const { currentTimePrinter, quoteForXPath, formatDuration } = require('../../utils/helpers');
+const { currentTimePrinter, uniqueTimeStamp, randomPhoneNumber, quoteForXPath, formatDuration } = require('../../utils/helpers');
+const logger = require('../../utils/logger');
 const { convertTimeFormat } = require('../../utils/time-format');
 const { extractOTPFromHtml } = require('../../utils/gmail-otp');
 const { escapeCsv } = require('../../utils/execution-logger');
@@ -51,6 +52,12 @@ test.describe('Self-test | Page objects', () => {
 
     await base.safeClick('#covered', { timeout: 1500 }); // overlay intercepts -> JS fallback
     await expect(page.locator('#count')).toHaveText('1');
+
+    // Non-interception failures (e.g. disabled button) must NOT fall back to a forced JS click
+    await expect(base.safeClick('#disabled', { timeout: 500 })).rejects.toThrow();
+
+    // A normal non-CAPTCHA dialog must NOT trigger checkForCaptcha skip
+    await base.checkForCaptcha();
   });
 
   test('BasePage | el() returns the first match (Selenium findElement semantics), all() returns every match', async ({ page }) => {
@@ -154,6 +161,22 @@ test.describe('Self-test | Utilities', () => {
     expect(quoteForXPath("it's")).toBe('"it\'s"');
     expect(formatDuration(65_000)).toBe('1m 5s');
     expect(formatDuration(42_000)).toBe('42s');
+  });
+
+  test('randomPhoneNumber, uniqueTimeStamp, and logger.step error propagation', async () => {
+    for (let i = 0; i < 20; i += 1) {
+      expect(randomPhoneNumber()).toMatch(/^91[6-9]\d{9}$/);
+    }
+    expect(uniqueTimeStamp(new Date(2025, 8, 12, 11, 16, 4))).toBe('12_09_2025_11_16_04am');
+
+    let runs = 0;
+    await expect(
+      logger.step('throws once mentioning test.step()', async () => {
+        runs += 1;
+        throw new Error('boom outside of the test test.step()');
+      }),
+    ).rejects.toThrow(/boom/);
+    expect(runs).toBe(1);
   });
 
   test('data properties resolve from env vars and fail fast when required ones are missing', () => {

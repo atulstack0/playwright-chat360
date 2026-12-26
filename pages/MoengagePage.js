@@ -9,6 +9,7 @@ const { LoginPage } = require('./LoginPage');
 const { FrameworkConstants, TIMEOUTS } = require('../config/constants');
 const { getConfigProperty } = require('../config/environment');
 const { moengageData } = require('../data/campaign.data');
+const { quoteForXPath } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
 class MoengagePage extends BasePage {
@@ -28,9 +29,9 @@ class MoengagePage extends BasePage {
     this.showCountButton = x("//button[normalize-space()='Show count']");
     this.nextButton = x("//button[normalize-space()='Next']");
     this.senderDropdown = x("//div[@placeholder='Select sender']//div[@class='mds-dropdown__trigger__inner']");
-    this.senderOption = x(`//span[normalize-space()='${moengageData.senderLabel}']`);
+    this.senderOption = x(`//span[normalize-space()=${quoteForXPath(moengageData.senderLabel)}]`);
     this.templateDropdown = x("//div[contains(@placeholder,'Select template')]//div[@class='mds-dropdown__trigger__inner']");
-    this.templateOption = x(`(//span[normalize-space()='${moengageData.templateLabel}'])[1]`);
+    this.templateOption = x(`(//span[normalize-space()=${quoteForXPath(moengageData.templateLabel)}])[1]`);
     this.personalizationContainer = x("//div[@id='personalization_container']");
     this.attributeDropdown = x("//div[@placeholder='Select attribute']//div[@class='mds-dropdown__trigger__inner']");
     this.ltvOption = x("//span[normalize-space()='LTV']");
@@ -62,7 +63,7 @@ class MoengagePage extends BasePage {
     await this.safeClick(target);
   }
 
-  /** Helper.waitAndSendKeys (appends, does not clear) */
+  /** Helper.waitAndSendKeys (clears existing value, then fills) */
   async fillWhenReady(target, text) {
     const locator = await this.waitForVisible(target);
     await locator.fill(text);
@@ -76,13 +77,21 @@ class MoengagePage extends BasePage {
 
   /**
    * MoEngage "Template stats" verification on the Chat360 PRODUCTION app:
-   * opens a fresh tab, logs in if needed, searches the MoEngage template and logs its delivery stats.
+   * opens an isolated BrowserContext so Chat360 cookies/session never mix with MoEngage's context.
    */
   async verifyTemplateStats() {
-    const tab = await this.page.context().newPage();
+    const browser = this.page.context().browser();
+    const isolatedContext = browser
+      ? await browser.newContext({ viewport: this.page.viewportSize() || { width: 1920, height: 1080 }, ignoreHTTPSErrors: true })
+      : null;
+    const tab = isolatedContext ? await isolatedContext.newPage() : await this.page.context().newPage();
+    if (isolatedContext) {
+      isolatedContext.setDefaultTimeout(TIMEOUTS.IMPLICIT_WAIT);
+      isolatedContext.setDefaultNavigationTimeout(TIMEOUTS.EXTRA_LONG_WAIT);
+    }
     const chat360 = new BasePage(tab);
     try {
-      logger.info('Opened new tab for Chat360 (production).');
+      logger.info('Opened isolated tab for Chat360 (production).');
       await chat360.goto(getConfigProperty('production.chat360.login.url'));
 
       await chat360.waitForVisible("//img[@alt='Chat360']");
@@ -130,6 +139,7 @@ class MoengagePage extends BasePage {
       return values;
     } finally {
       await tab.close().catch(() => {});
+      if (isolatedContext) await isolatedContext.close().catch(() => {});
     }
   }
 }

@@ -18,6 +18,7 @@ const { test, expect } = require('../../fixtures');
 const { whatsappData } = require('../../data/campaign.data');
 const { getConfigProperty, getCurrentEnvironment, getDataProperty } = require('../../config/environment');
 const { TIMEOUTS } = require('../../config/constants');
+const { quoteForXPath } = require('../../utils/helpers');
 const logger = require('../../utils/logger');
 
 const PROFILE_DIR = path.resolve(__dirname, '..', '..', whatsappData.profileDirName);
@@ -92,10 +93,11 @@ test.describe('WhatsApp Web', () => {
       await searchBox.fill(name);
 
       // 2. open the chat – first matching strategy wins (same fallback order as Selenium)
+      const qName = quoteForXPath(name);
       const contact = page
-        .locator(`xpath=//span[@title='${name}']`)
-        .or(page.locator(`xpath=//div[contains(@title,'${name}')]`))
-        .or(page.locator(`xpath=//span[contains(text(),'${name}')]`))
+        .locator(`xpath=//span[@title=${qName}]`)
+        .or(page.locator(`xpath=//div[contains(@title,${qName})]`))
+        .or(page.locator(`xpath=//span[contains(text(),${qName})]`))
         .first();
       await expect(contact, `[ERROR] Contact '${name}' not found.`).toBeVisible();
       await contact.click();
@@ -107,7 +109,7 @@ test.describe('WhatsApp Web', () => {
 
       // 4. type the message (message-box markup changes often -> several candidates)
       const messageBox = page
-        .locator(`xpath=//div[@aria-label='Type to ${name}']`)
+        .locator(`xpath=//div[@aria-label=${quoteForXPath(`Type to ${name}`)}]`)
         .or(page.locator("xpath=//div[@title='Type a message']"))
         .or(page.locator("xpath=//div[@contenteditable='true' and @data-tab='10']"))
         .or(page.locator("xpath=//div[@role='textbox']"))
@@ -124,8 +126,10 @@ test.describe('WhatsApp Web', () => {
         .first();
       await expect(sendButton, 'Send button not found!').toBeVisible({ timeout: TIMEOUTS.SMALL_WAIT });
       await sendButton.click();
-      await sendButton.waitFor({ state: 'hidden', timeout: TIMEOUTS.SMALL_WAIT }).catch(() => {});
-      logger.info('Message sent to {}', name);
+      await expect(sendButton, 'Send button should hide after message dispatch').toBeHidden({ timeout: TIMEOUTS.MEDIUM_WAIT });
+      const sentBubble = page.locator(`xpath=//*[contains(text(),${quoteForXPath(message)})]`).last();
+      await expect(sentBubble, `Sent message did not appear in chat with '${name}'`).toBeVisible({ timeout: TIMEOUTS.MEDIUM_WAIT });
+      logger.info('Message sent and verified for {}', name);
     });
   }
 });

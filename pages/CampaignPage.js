@@ -11,7 +11,7 @@ const { getCurrentEnvironment } = require('../config/environment');
 const { campaignData } = require('../data/campaign.data');
 const executionLogger = require('../utils/execution-logger');
 const logger = require('../utils/logger');
-const { sleep } = require('../utils/helpers');
+const { quoteForXPath } = require('../utils/helpers');
 
 class CampaignPage extends BasePage {
   constructor(page) {
@@ -105,20 +105,28 @@ class CampaignPage extends BasePage {
     const businessNumber = FrameworkConstants.BUSINESS_NUMBER;
     const maxTries = 10;
     let attempts = 0;
+    let selectedValue = null;
     while (attempts < maxTries) {
       const value = await this.selectedNumberHiddenInput.inputValue().catch(() => null);
       logger.info('Attempt {}: Current value = {}', attempts + 1, value);
       if (value && (KNOWN_BUSINESS_NUMBER_IDS.some((id) => value.includes(id)) || value === businessNumber)) {
+        selectedValue = value;
         logger.info('Valid business number selected: {}', value);
         break;
       }
       await this.selectNumberInput.click();
       await this.selectNumberInput.press('ArrowDown');
       await this.selectNumberInput.press('Enter');
-      await sleep(500); // let the combobox commit its value before re-reading the hidden input
+      // Wait for the combobox hidden input to update instead of sleeping blindly
+      await expect
+        .poll(() => this.selectedNumberHiddenInput.inputValue().catch(() => null), { timeout: 2_000, intervals: [150, 250] })
+        .not.toBe(value)
+        .catch(() => {});
       attempts += 1;
     }
-    if (attempts === maxTries) logger.error('Failed to select a valid business number after max retries.');
+    if (!selectedValue) {
+      throw new Error(`Failed to select a valid business number (expected ${businessNumber} or a known UUID) after ${maxTries} attempts.`);
+    }
   }
 
   async addTemplateMessage(templateName) {
@@ -131,7 +139,7 @@ class CampaignPage extends BasePage {
     await this.type(this.searchTemplateInput, templateName);
     this.lastTemplateUsed = templateName;
 
-    const templateCard = await this.findTemplateCard('automation');
+    const templateCard = await this.findTemplateCard(templateName);
     await this.safeClick(templateCard);
 
     await this.waitForClickable(this.selectTemplateBtn);
@@ -165,8 +173,7 @@ class CampaignPage extends BasePage {
   async sendTestMessage(testNumber, userName, testEmail) {
     logger.info('Fill & send test message');
 
-    await this.waitForVisible(this.testSectionTitle);
-    expect(await this.isDisplayed(this.testSectionTitle), 'Test section is not visible').toBe(true);
+    await expect(this.testSectionTitle, 'Test section is not visible').toBeVisible({ timeout: TIMEOUTS.LONG_WAIT });
 
     // Ensure the phone input ends up as exactly +91<10-digit-number> (react-phone-input-2 may keep or drop +91)
     const digits = String(testNumber).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
@@ -175,7 +182,7 @@ class CampaignPage extends BasePage {
     const afterFill = (await this.testNumberInput.inputValue()).replace(/\D/g, '');
     if (afterFill !== `91${digits}`) {
       await this.testNumberInput.click();
-      await this.testNumberInput.press('Control+A');
+      await this.testNumberInput.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
       await this.testNumberInput.press('Backspace');
       await this.testNumberInput.pressSequentially(`91${digits}`, { delay: 10 });
     }
@@ -192,14 +199,14 @@ class CampaignPage extends BasePage {
     });
 
     // "Did you receive the test message on 91XXXXXXXXXX?"
-    const fullTestNumber = `91${testNumber}`;
+    const fullTestNumber = `91${digits}`;
     const expectedMsg = `Did you receive the test message on ${fullTestNumber}?`;
-    await this.waitForVisible(this.confirmationTitle);
-    expect(await this.isDisplayed(this.confirmationTitle), 'Confirmation popup is not visible').toBe(true);
+    await expect(this.confirmationTitle, 'Confirmation popup is not visible').toBeVisible({ timeout: TIMEOUTS.LONG_WAIT });
 
-    const confirmationMsg = this.el(`//div[contains(@class, 'mantine-Text-root') and normalize-space()='${expectedMsg}']`);
-    await this.waitForPresent(confirmationMsg);
-    expect(await this.isDisplayed(confirmationMsg), 'Confirmation popup message is not visible').toBe(true);
+    const confirmationMsg = this.el(
+      `//div[contains(@class, 'mantine-Text-root') and normalize-space()=${quoteForXPath(expectedMsg)}]`,
+    );
+    await expect(confirmationMsg, 'Confirmation popup message is not visible').toBeVisible({ timeout: TIMEOUTS.LONG_WAIT });
 
     await this.waitForClickable(this.yesBtn);
     await this.safeClick(this.yesBtn);
@@ -208,10 +215,12 @@ class CampaignPage extends BasePage {
   async reviewAndLaunch() {
     logger.info('Review & Launch from Schedule section');
 
-    await this.waitForVisible(this.scheduleStepLabel);
-    expect(await this.isDisplayed(this.scheduleStepLabel), 'Step 4 label is not visible in the schedule section').toBe(true);
-    await this.waitForVisible(this.scheduleStepDesc);
-    expect(await this.isDisplayed(this.scheduleStepDesc), 'Schedule section description is not visible').toBe(true);
+    await expect(this.scheduleStepLabel, 'Step 4 label is not visible in the schedule section').toBeVisible({
+      timeout: TIMEOUTS.LONG_WAIT,
+    });
+    await expect(this.scheduleStepDesc, 'Schedule section description is not visible').toBeVisible({
+      timeout: TIMEOUTS.LONG_WAIT,
+    });
 
     await this.waitForClickable(this.reviewAndLaunchBtn);
     await this.safeClick(this.reviewAndLaunchBtn);
@@ -255,7 +264,7 @@ class CampaignPage extends BasePage {
       await this.safeClick(combobox);
 
       const columnOption = this.el(
-        `//div[contains(@class,'mantine-Select-dropdown')]//div[text()='${columnName}']`,
+        `//div[contains(@class,'mantine-Select-dropdown')]//div[text()=${quoteForXPath(columnName)}]`,
       );
       await this.waitForClickable(columnOption);
       await this.safeClick(columnOption);
@@ -267,7 +276,7 @@ class CampaignPage extends BasePage {
   }
 
   async findTemplateCard(containsText) {
-    const card = this.el(`//*[contains(text(),'${containsText}')]`);
+    const card = this.el(`//*[contains(text(),${quoteForXPath(containsText)})]`);
     try {
       await this.waitForClickable(card, TIMEOUTS.MEDIUM_WAIT);
       return card;

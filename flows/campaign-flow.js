@@ -9,7 +9,7 @@
 const { CampaignPage } = require('../pages/CampaignPage');
 const { performValidLogin } = require('../utils/login-helper');
 const { campaignData } = require('../data/campaign.data');
-const { currentTimePrinter } = require('../utils/helpers');
+const { uniqueTimeStamp } = require('../utils/helpers');
 const { getCurrentEnvironment } = require('../config/environment');
 const logger = require('../utils/logger');
 
@@ -39,7 +39,7 @@ class CampaignFlow {
   }
 
   async fillCampaignDetails() {
-    const campaignName = `${campaignData.campaignNamePrefix}${currentTimePrinter()}`;
+    const campaignName = `${campaignData.campaignNamePrefix}${uniqueTimeStamp()}`;
     this.lastCreatedCampaignName = campaignName;
     logger.logStructured('INFO', 'Campaign Details', 'Campaign Name', campaignName, 'Environment', getCurrentEnvironment());
 

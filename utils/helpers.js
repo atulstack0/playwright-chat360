@@ -18,14 +18,22 @@ function currentTimePrinter(date = new Date()) {
   return `${pad(date.getDate())}_${pad(date.getMonth() + 1)}_${date.getFullYear()}_${pad(h12)}_${pad(date.getMinutes())}${suffix}`;
 }
 
+/** Second-resolution timestamp for unique entity names (avoids same-minute collisions on retries). */
+function uniqueTimeStamp(date = new Date()) {
+  const h24 = date.getHours();
+  const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+  const suffix = h24 >= 12 ? 'pm' : 'am';
+  return `${pad(date.getDate())}_${pad(date.getMonth() + 1)}_${date.getFullYear()}_${pad(h12)}_${pad(date.getMinutes())}_${pad(date.getSeconds())}${suffix}`;
+}
+
 /** Helper.randomMessageId() – 20 hex chars */
 function randomMessageId() {
   return crypto.randomUUID().replace(/-/g, '').substring(0, 20);
 }
 
-/** Helper.randomPhoneNumber() – "91" + 10 digit number */
+/** Helper.randomPhoneNumber() – "91" + valid 10-digit Indian mobile number (starts with 6-9). */
 function randomPhoneNumber() {
-  return '91' + Math.floor(Math.random() * 2_000_000_000 + 1_000_000_000);
+  return '91' + Math.floor(Math.random() * 4_000_000_000 + 6_000_000_000);
 }
 
 /** Helper.currentTimestamp() – epoch seconds as string */
@@ -66,6 +74,7 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 module.exports = {
   currentTimePrinter,
+  uniqueTimeStamp,
   randomMessageId,
   randomPhoneNumber,
   currentTimestamp,

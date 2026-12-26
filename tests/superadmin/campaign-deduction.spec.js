@@ -36,7 +36,9 @@ test.describe('Campaign Deduction Verification', () => {
       logger.info("Campaign created successfully | campaignName: '{}'", campaignName);
 
       // ── Step 3-4: Super-Admin portal (isolated session) ────────────────────
-      const adminContext = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
+      const adminContext = await browser.newContext({ viewport: { width: 1920, height: 1080 }, ignoreHTTPSErrors: true });
+      adminContext.setDefaultTimeout(TIMEOUTS.IMPLICIT_WAIT);
+      adminContext.setDefaultNavigationTimeout(TIMEOUTS.EXTRA_LONG_WAIT);
       const adminPage = await adminContext.newPage();
       try {
         await test.step('Step 3-4: Open Super-Admin and log in', async () => {
@@ -77,21 +79,24 @@ test.describe('Campaign Deduction Verification', () => {
         });
 
         await test.step('Step 7-8: Verify deduction entry in Credit tab (polls up to 3 min)', async () => {
-          let found = false;
-          const deadline = Date.now() + TIMEOUTS.DEDUCTION_LOOKUP_TIMEOUT;
-          while (!found && Date.now() < deadline) {
-            await superAdminPage.clickCreditTab();
-            try {
-              const entry = await superAdminPage.waitForDeductionEntry(campaignName, TIMEOUTS.MEDIUM_WAIT);
-              found = true;
-              logger.info("Deduction entry verified | text: '{}'", (await entry.innerText()).trim().slice(0, 200));
-            } catch (_) {
-              logger.info('Deduction entry not found yet, toggling tabs and retrying...');
-              await superAdminPage.clickGeneralTab().catch(() => {});
-              await adminPage.waitForTimeout(TIMEOUTS.EXTRA_SMALL_WAIT); // give the ledger time to be written
-            }
-          }
-          expect(found, `Step 8 Failed: Deduction entry not found for campaign: ${campaignName}`).toBe(true);
+          const entry = await superAdminPage.waitUntil(
+            async () => {
+              await superAdminPage.clickCreditTab();
+              try {
+                return await superAdminPage.waitForDeductionEntry(campaignName, TIMEOUTS.MEDIUM_WAIT);
+              } catch (_) {
+                logger.info('Deduction entry not found yet, toggling tabs and retrying...');
+                await superAdminPage.clickGeneralTab().catch(() => {});
+                return null;
+              }
+            },
+            {
+              timeout: TIMEOUTS.DEDUCTION_LOOKUP_TIMEOUT,
+              interval: TIMEOUTS.EXTRA_SMALL_WAIT,
+              message: `Step 8 Failed: Deduction entry not found for campaign: ${campaignName}`,
+            },
+          );
+          logger.info("Deduction entry verified | text: '{}'", (await entry.innerText()).trim().slice(0, 200));
         });
 
         // ── Step 9: amount ───────────────────────────────────────────────────

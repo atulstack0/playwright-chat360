@@ -6,6 +6,7 @@
 const { expect } = require('@playwright/test');
 const { BasePage } = require('./BasePage');
 const { TIMEOUTS } = require('../config/constants');
+const { quoteForXPath } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
 class SuperAdminPage extends BasePage {
@@ -70,7 +71,7 @@ class SuperAdminPage extends BasePage {
   }
 
   deductionEntry(campaignName) {
-    return this.el(`//tr//td[contains(normalize-space(.),'${SuperAdminPage.deductionDescription(campaignName)}')]`);
+    return this.el(`//tr//td[contains(normalize-space(.),${quoteForXPath(SuperAdminPage.deductionDescription(campaignName))})]`);
   }
 
   async waitForDeductionEntry(campaignName, timeout) {
@@ -82,7 +83,7 @@ class SuperAdminPage extends BasePage {
   async getDeductionAmount(campaignName) {
     const description = SuperAdminPage.deductionDescription(campaignName);
     // Columns: Date (1), Remarks (2), Credit Type (3), Addition (4), Deduction (5), Balance (6), Channel (7), Category (8)
-    const amountCell = this.el(`//tr[.//td[contains(normalize-space(.),'${description}')]]/td[5]`);
+    const amountCell = this.el(`//tr[.//td[contains(normalize-space(.),${quoteForXPath(description)})]]/td[5]`);
     await this.waitForPresent(amountCell);
     const amount = await this.getText(amountCell);
     logger.info("Deduction amount for '{}': '{}'", campaignName, amount);

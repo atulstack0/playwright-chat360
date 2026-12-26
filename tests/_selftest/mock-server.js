@@ -45,8 +45,10 @@ const HOME_PAGE = html(
 
 const PLAYGROUND_PAGE = html(
   `<button id="late" hidden>Late button</button>
+   <button id="disabled" disabled>Disabled button</button>
    <button id="covered">Covered button</button>
    <div id="cover" style="position:fixed;inset:0;background:transparent;z-index:9"></div>
+   <div role="dialog" id="normal-modal">Normal modal dialog</div>
    <span id="count">0</span>`,
   `
   setTimeout(() => { document.getElementById('late').hidden = false; }, 600);
@@ -71,7 +73,12 @@ const server = http.createServer(async (req, res) => {
   };
 
   if (req.method === 'POST' && url === '/api/auth/login') {
-    const body = JSON.parse((await readBody(req)) || '{}');
+    let body;
+    try {
+      body = JSON.parse((await readBody(req)) || '{}');
+    } catch (_) {
+      return json(400, { detail: 'invalid json' });
+    }
     if (body.email === VALID_EMAIL && body.password === VALID_PASSWORD) {
       return json(200, { access: 'access-token', refresh: 'refresh-token', user: { id: 7, email: body.email } });
     }
@@ -79,7 +86,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method === 'POST' && url === '/webhook/whatsapp/Chat360WhatsappView') {
-    lastWebhookPayload = JSON.parse((await readBody(req)) || '{}');
+    try {
+      lastWebhookPayload = JSON.parse((await readBody(req)) || '{}');
+    } catch (_) {
+      return json(400, { detail: 'invalid json' });
+    }
     return json(200, { entry: [{ changes: [{ value: { roomId: 'room-123' } }] }] });
   }
 

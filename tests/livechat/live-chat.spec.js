@@ -11,7 +11,7 @@
  */
 const { test, expect, useSharedPage } = require('../../fixtures');
 const { LiveChatPage } = require('../../pages/LiveChatPage');
-const { LoginPage } = require('../../pages/LoginPage');
+const { performValidLogin } = require('../../utils/login-helper');
 const { FrameworkConstants } = require('../../config/constants');
 const { currentTimePrinter } = require('../../utils/helpers');
 const logger = require('../../utils/logger');
@@ -34,14 +34,11 @@ test.describe('Live Chat', () => {
 
   test('Livechat | Login and Navigate to Live Chat', { tag: TAGS }, async () => {
     const page = session.page;
-    const loginPage = new LoginPage(page);
-    await loginPage.open(); // BaseTest.@BeforeClass opened the application URL
-
-    await loginPage.login(FrameworkConstants.LOGIN_EMAIL, FrameworkConstants.LOGIN_PASSWORD);
+    await performValidLogin(page);
     await livechatPage.navigateToLiveChat();
 
     expect(await livechatPage.isLiveChatPageLoaded(), 'Live Chat page should be loaded').toBe(true);
-    expect(page.url(), "URL should contain '/live-chats'").toContain('/live-chats');
+    await expect(page, "URL should contain '/live-chats'").toHaveURL(/\/live-chats/);
   });
 
   test('Livechat | Create Room and Search', { tag: TAGS }, async () => {
@@ -117,6 +114,7 @@ test.describe('Live Chat', () => {
 
   test('Livechat | Verify Send Template', { tag: TAGS }, async () => {
     await livechatPage.openTemplateModal();
-    logger.info('Template modal opened');
+    expect(await livechatPage.isTemplateModalVisible(), 'Template modal should be visible after clicking template icon').toBe(true);
+    logger.info('Template modal opened and verified');
   });
 });

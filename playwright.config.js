@@ -17,6 +17,8 @@ if (SELFTEST) {
   process.env.CHAT360_URL = `http://127.0.0.1:${SELFTEST_PORT}`;
   process.env.CHAT360_ATAC_EMAIL = 'qa@example.com';
   process.env.CHAT360_ATAC_PASSWORD = 'secret';
+  process.env.SLACK_NOTIFICATION_ENABLED = 'false';
+  process.env.DISABLE_REALTIME_REPORT = 'false';
 }
 
 const { getBaseUrl, getCurrentEnvironment } = require('./config/environment');
@@ -26,7 +28,10 @@ const isCI = !!process.env.CI;
 const VIEWPORT = { width: 1920, height: 1080 }; // --window-size=1920,1080
 
 /** HEADLESS=true|false overrides; default: headless on CI, headed locally (same as BaseTest.getChromeOptions). */
-const headless = process.env.HEADLESS !== undefined ? process.env.HEADLESS === 'true' : isCI;
+const headless =
+  process.env.HEADLESS !== undefined && process.env.HEADLESS !== ''
+    ? process.env.HEADLESS.trim().toLowerCase() === 'true'
+    : isCI;
 
 /** Chrome flags carried over from BaseTest.getChromeOptions() (only the ones that still make sense). */
 const CHROMIUM_ARGS = [
@@ -72,13 +77,13 @@ const PROFILES = {
   regression: {
     grep: /@regression/,
     grepInvert: /@utility|@whatsapp|@manual|@moengage/,
-    workers: 2, // avoids Meta / Chat360 API contention across template & campaign suites
+    workers: 5, // avoids Meta / Chat360 API contention across template & campaign suites
     retries: 2,
   },
   'regression-all': {
     grep: /@regression/,
     grepInvert: /@utility|@whatsapp|@manual/,
-    workers: 2,
+    workers: 5,
     retries: 2,
   },
   smoke: {
@@ -117,11 +122,17 @@ module.exports = defineConfig({
   // Every spec file runs in its own worker; independent tests inside a file run in parallel too.
   // Chained flows opt out with test.describe.configure({ mode: 'serial' }) (= dependsOnMethods).
   fullyParallel: true,
-  workers: process.env.WORKERS ? Number(process.env.WORKERS) : activeProfile.workers ?? (isCI ? 4 : undefined),
+  workers:
+    process.env.WORKERS && Number.isFinite(Number(process.env.WORKERS)) && Number(process.env.WORKERS) > 0
+      ? Number(process.env.WORKERS)
+      : activeProfile.workers ?? (isCI ? 4 : undefined),
   forbidOnly: isCI,
 
   // ── Retries (RetryAnalyzer.MAX_RETRY_COUNT = 2) ────────────────────────────
-  retries: process.env.RETRIES !== undefined ? Number(process.env.RETRIES) : activeProfile.retries ?? 2,
+  retries:
+    process.env.RETRIES !== undefined && process.env.RETRIES !== '' && Number.isFinite(Number(process.env.RETRIES))
+      ? Number(process.env.RETRIES)
+      : activeProfile.retries ?? 2,
 
   // ── Reporting (ExtentReports / TestNG XML / Slack / Real-Time Dashboard) ──
   reporter: [
@@ -136,11 +147,11 @@ module.exports = defineConfig({
   // ── Shared browser/context options ─────────────────────────────────────────
   use: {
     baseURL: getBaseUrl(),
-    headless: false,
+    headless,
     viewport: VIEWPORT,
     ignoreHTTPSErrors: true,
     actionTimeout: TIMEOUTS.IMPLICIT_WAIT, // implicit wait = 20 s
-    navigationTimeout: 60_000,
+    navigationTimeout: TIMEOUTS.EXTRA_LONG_WAIT,
 
     // Debugging artefacts – replace ScreenshotHelper + manual log digging
     screenshot: 'only-on-failure',

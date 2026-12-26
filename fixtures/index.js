@@ -20,7 +20,8 @@
 const base = require('@playwright/test');
 const { performValidLogin } = require('../utils/login-helper');
 const { TestContext } = require('../utils/test-context');
-const { getCurrentEnvironment } = require('../config/environment');
+const { getBaseUrl, getCurrentEnvironment } = require('../config/environment');
+const { TIMEOUTS } = require('../config/constants');
 const { formatDuration } = require('../utils/helpers');
 const logger = require('../utils/logger');
 
@@ -65,16 +66,38 @@ const test = base.test.extend({
 // ─────────────────────────────────────────────────────────────────────────────
 const authedTest = test.extend({
   workerStorageState: [
-    async ({ browser }, use) => {
-      const context = await browser.newContext({ viewport: DEFAULT_VIEWPORT, ignoreHTTPSErrors: true });
+    async ({ browser }, use, workerInfo) => {
+      const projectUse = workerInfo.project.use || {};
+      const context = await browser.newContext({
+        viewport: projectUse.viewport || DEFAULT_VIEWPORT,
+        baseURL: projectUse.baseURL || getBaseUrl(),
+        ignoreHTTPSErrors: projectUse.ignoreHTTPSErrors ?? true,
+        userAgent: projectUse.userAgent,
+        locale: projectUse.locale,
+        timezoneId: projectUse.timezoneId,
+        deviceScaleFactor: projectUse.deviceScaleFactor,
+        extraHTTPHeaders: projectUse.extraHTTPHeaders,
+      });
+      context.setDefaultTimeout(projectUse.actionTimeout || TIMEOUTS.IMPLICIT_WAIT);
+      context.setDefaultNavigationTimeout(projectUse.navigationTimeout || TIMEOUTS.EXTRA_LONG_WAIT);
       const page = await context.newPage();
+      let state;
       try {
         await performValidLogin(page);
-        const state = await context.storageState();
-        await use(state);
+        state = await context.storageState();
+      } catch (error) {
+        const fs = require('fs');
+        const path = require('path');
+        const outDir = path.resolve(workerInfo.project.outputDir || 'test-results');
+        fs.mkdirSync(outDir, { recursive: true });
+        const shot = path.join(outDir, `worker-login-failure-w${workerInfo.workerIndex}.png`);
+        await page.screenshot({ path: shot, fullPage: true }).catch(() => {});
+        logger.error('Worker {} login failed on URL {}; screenshot saved to {}', workerInfo.workerIndex, page.url(), shot);
+        throw error;
       } finally {
         await context.close();
       }
+      await use(state);
     },
     { scope: 'worker' },
   ],
@@ -131,17 +154,25 @@ function useSharedPage({ contextOptions = {}, tracing = true } = {}) {
     session.context = await browser.newContext({
       viewport: use.viewport || DEFAULT_VIEWPORT,
       baseURL: use.baseURL,
-      ignoreHTTPSErrors: true,
+      ignoreHTTPSErrors: use.ignoreHTTPSErrors ?? true,
+      userAgent: use.userAgent,
+      locale: use.locale,
+      timezoneId: use.timezoneId,
+      deviceScaleFactor: use.deviceScaleFactor,
+      extraHTTPHeaders: use.extraHTTPHeaders,
       ...contextOptions,
     });
-    session.context.setDefaultTimeout(use.actionTimeout || 20_000);
-    session.context.setDefaultNavigationTimeout(use.navigationTimeout || 60_000);
+    session.context.setDefaultTimeout(use.actionTimeout || TIMEOUTS.IMPLICIT_WAIT);
+    session.context.setDefaultNavigationTimeout(use.navigationTimeout || TIMEOUTS.EXTRA_LONG_WAIT);
     if (tracing) {
       // Playwright's project-level `trace` option auto-instruments contexts created via the `browser`
       // fixture. Only manage manual chunks when project-level tracing isn't already active, otherwise
       // teardown throws "Must start tracing before stopping".
       const projectTrace = use.trace;
-      const autoTraced = Boolean(projectTrace && projectTrace !== 'off');
+      const autoTraced =
+        typeof projectTrace === 'object' && projectTrace !== null
+          ? projectTrace.mode !== 'off'
+          : Boolean(projectTrace && projectTrace !== 'off');
       session._manualTracing = !autoTraced;
       if (session._manualTracing) {
         await session.context.tracing.start({ screenshots: true, snapshots: true, sources: true });
@@ -159,7 +190,7 @@ function useSharedPage({ contextOptions = {}, tracing = true } = {}) {
 
   test.afterEach(async ({}, testInfo) => {
     if (!session.context) return;
-    const failed = testInfo.status !== testInfo.expectedStatus;
+    const failed = testInfo.status !== testInfo.expectedStatus && testInfo.status !== 'skipped';
 
     if (failed) {
       // ScreenshotHelper.captureScreenshot – every open tab

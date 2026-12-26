@@ -7,7 +7,7 @@ const { BasePage } = require('./BasePage');
 const { FrameworkConstants, TIMEOUTS } = require('../config/constants');
 const { getBaseUrl, getCurrentEnvironment } = require('../config/environment');
 const { sampleMedia, carouselData, bodyParams } = require('../data/templates.data');
-const { currentTimePrinter } = require('../utils/helpers');
+const { currentTimePrinter, uniqueTimeStamp, quoteForXPath } = require('../utils/helpers');
 const executionLogger = require('../utils/execution-logger');
 const logger = require('../utils/logger');
 
@@ -78,7 +78,7 @@ class TemplatePage extends BasePage {
     await this.waitForClickable(this.createTemplateButton);
     await this.safeClick(this.createTemplateButton);
 
-    this.templateName = `wa_${category.toLowerCase()}_${type.toLowerCase()}_eng_temp_${currentTimePrinter()}`;
+    this.templateName = `wa_${category.toLowerCase()}_${type.toLowerCase()}_eng_temp_${uniqueTimeStamp()}`;
     await this.type(this.templateNameField, this.templateName);
     logger.info('Entered template name: {}', this.templateName);
 
@@ -199,11 +199,12 @@ class TemplatePage extends BasePage {
 
     let templateNameText = '';
     try {
-      const templateCell = this.el(`//div[contains(text(),'${this.templateName.substring(0, 20)}')]`);
-      await templateCell.waitFor({ state: 'attached', timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT });
-      templateNameText = await this.getText(templateCell);
+      // Wait for the exact newly created template name so debounced search results don't match an older row
+      const exactTemplateCell = this.el(`//div[contains(text(),${quoteForXPath(this.templateName)})]`);
+      await exactTemplateCell.waitFor({ state: 'attached', timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT });
+      templateNameText = await this.getText(exactTemplateCell);
     } catch (error) {
-      logger.warn('Could not find template by name, falling back to first cell: {}', error.message);
+      logger.warn('Could not find exact template name, falling back to first cell: {}', error.message);
       const firstCell = this.el("(//td[@role='cell'])[1]/span[1]/div[1]");
       await this.waitForPresent(firstCell);
       templateNameText = await this.getText(firstCell);
@@ -263,18 +264,97 @@ class TemplatePage extends BasePage {
     await this.waitForPresent(this.templateSearchInput);
     await this.type(this.templateSearchInput, templateNameToDelete);
 
-    const deleteButton = this.el(`//td[contains(.,'${templateNameToDelete}')]/following-sibling::td//button[contains(.,'Delete')]`);
+    const deleteButton = this.el(
+      `//td[contains(.,${quoteForXPath(templateNameToDelete)})]/following-sibling::td//button[contains(.,'Delete')]`,
+    );
     await this.waitForClickable(deleteButton);
     await this.safeClick(deleteButton);
 
     const confirmDelete = this.el("//button[contains(.,'Confirm Delete')]");
     await this.waitForClickable(confirmDelete);
     await this.safeClick(confirmDelete);
+    await expect(confirmDelete, 'Delete confirmation button should close after deleting template').toBeHidden({
+      timeout: TIMEOUTS.MEDIUM_WAIT,
+    });
 
     const success = this.el("//div[contains(text(),'Template deleted successfully')]");
-    await this.waitForPresent(success);
-    expect(await this.isDisplayed(success), 'Template deletion success message not displayed.').toBe(true);
+    await expect(success, 'Template deletion success message not displayed.').toBeVisible({
+      timeout: TIMEOUTS.LONG_WAIT,
+    });
     logger.info('Template deleted successfully: {}', templateNameToDelete);
+  }
+
+  /**
+   * Deletes the first template matching `prefix` using the current table row Actions menu
+   * (Actions column moved from td[5] to td[8] after Journey/Custom Category/Max Price were added).
+   */
+  async deleteFirstTemplateByPrefix(prefix) {
+    logger.info('Navigating to Campaign page');
+    await this.safeClick(await this.waitForClickable(this.campaignLink));
+
+    logger.info('Clicking on the Templates tab');
+    await this.safeClick(await this.waitForClickable(this.templatesTab));
+    await this.handleMarketingOverlay();
+
+    const firstTemplateName = this.el("//tbody[@role='rowgroup']//tr[1]//td[1]//span//div[@aria-haspopup='dialog']");
+    const firstRowOptions = this.el("//tbody[@role='rowgroup']//tr[1]//td[8]//span//div/button[4]");
+    const deleteMenuItem = this.el("(//div[contains(text(),'Delete')])[1]")
+      .or(this.page.getByRole('menuitem', { name: /delete/i }))
+      .first();
+
+    logger.info('Searching for template prefix: {}', prefix);
+    const searchInput = await this.waitForVisible(this.templateSearchInput, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
+    // Wait for the debounced search API response matching `prefix` so the table does not re-render
+    // mid-click and immediately close the row options menu.
+    const searchResponse = this.page
+      .waitForResponse(
+        (res) => {
+          const url = res.url();
+          return (
+            res.status() === 200 &&
+            url.includes('/api/whatsappbot/maketemplate') &&
+            !url.includes('/count') &&
+            url.includes(`title=${encodeURIComponent(prefix)}`)
+          );
+        },
+        { timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT },
+      )
+      .catch(() => null);
+    await this.type(searchInput, prefix);
+    await searchResponse;
+
+    await expect(firstTemplateName, `A "${prefix}" template must exist to be deleted`).toContainText(prefix, {
+      timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT,
+    });
+    const templateName = await this.getText(firstTemplateName);
+    logger.info('Template name found: {}', templateName);
+
+    logger.info('Opening options for the template row...');
+    await this.waitForClickable(firstRowOptions, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
+    await this.safeClick(firstRowOptions);
+    const menuOpened = await deleteMenuItem
+      .waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT })
+      .then(() => true)
+      .catch(() => false);
+    if (!menuOpened) {
+      logger.warn('Options menu did not stay open on first click, retrying...');
+      await this.safeClick(await this.waitForClickable(firstRowOptions, TIMEOUTS.MEDIUM_WAIT));
+      await deleteMenuItem.waitFor({ state: 'visible', timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT });
+    }
+
+    logger.info('Choosing Delete from the options menu...');
+    await this.safeClick(deleteMenuItem);
+
+    const deleteDialog = this.page.getByRole('dialog', { name: 'Delete Template' });
+    const confirmDeleteBtn = deleteDialog.getByRole('button', { name: 'Delete' });
+
+    logger.info('Confirming Delete...');
+    await expect(confirmDeleteBtn).toBeVisible({ timeout: TIMEOUTS.FLUENT_WAIT_TIMEOUT });
+    await confirmDeleteBtn.click();
+    logger.info('Delete confirmation clicked.');
+
+    await expect(deleteDialog).toBeHidden({ timeout: TIMEOUTS.MEDIUM_WAIT });
+    return templateName;
   }
 
   // ── Form helpers ──────────────────────────────────────────────────────────
@@ -292,7 +372,7 @@ class TemplatePage extends BasePage {
     const inputField = this.businessNumberInput;
     await this.waitForClickable(inputField, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
     await this.safeClick(inputField);
-    const optionByNumber = this.el(`${SELECT_DROPDOWN}//div[contains(text(), '${businessNumber}')]`);
+    const optionByNumber = this.el(`${SELECT_DROPDOWN}//div[contains(text(), ${quoteForXPath(businessNumber)})]`);
     const foundByNumber = await optionByNumber.waitFor({ state: 'visible', timeout: 3_000 }).then(() => true).catch(() => false);
     if (foundByNumber) {
       await this.safeClick(optionByNumber);
@@ -306,7 +386,7 @@ class TemplatePage extends BasePage {
 
   async selectCategory(category) {
     await this.safeClick(this.categoryInput);
-    const option = this.el(`${SELECT_DROPDOWN}//div[text()='${category.toUpperCase()}']`);
+    const option = this.el(`${SELECT_DROPDOWN}//div[text()=${quoteForXPath(category.toUpperCase())}]`);
     await this.waitForClickable(option);
     await this.safeClick(option);
     logger.info('Selected category: {}', category);
@@ -314,7 +394,7 @@ class TemplatePage extends BasePage {
 
   async selectTemplateType(type) {
     await this.safeClick(this.templateTypeInput);
-    const option = this.el(`${SELECT_DROPDOWN}//div[text()='${type}']`);
+    const option = this.el(`${SELECT_DROPDOWN}//div[text()=${quoteForXPath(type)}]`);
     await this.waitForClickable(option);
     await this.safeClick(option);
     logger.info('Selected type: {}', type);
@@ -323,7 +403,7 @@ class TemplatePage extends BasePage {
   async selectLanguage(language) {
     await this.safeClick(this.languageInput);
     await this.languageInput.fill(language);
-    const option = this.el(`${SELECT_DROPDOWN}//div[text()='${language}']`);
+    const option = this.el(`${SELECT_DROPDOWN}//div[text()=${quoteForXPath(language)}]`);
     await this.waitForClickable(option);
     await this.safeClick(option);
     logger.info('Selected language: {}', language);
@@ -340,10 +420,32 @@ class TemplatePage extends BasePage {
 
   async pickSampleMedia(mediaName) {
     const folder = this.el("//div[contains(text(),'AT Test Data')]");
-    await this.waitForClickable(folder);
-    await this.safeClick(folder);
+    const media = this.el(`//div[contains(text(),${quoteForXPath(mediaName)})]`);
+    const emptyState = this.el("//*[contains(text(),'No file is found')]");
 
-    const media = this.el(`//div[contains(text(),'${mediaName}')]`);
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      await this.waitForClickable(folder);
+      await this.safeClick(folder);
+
+      const outcome = await Promise.any([
+        media.waitFor({ state: 'visible', timeout: TIMEOUTS.MEDIUM_WAIT }).then(() => 'found'),
+        emptyState.waitFor({ state: 'visible', timeout: TIMEOUTS.SMALL_WAIT }).then(() => 'empty'),
+      ]).catch(() => 'timeout');
+
+      if (outcome === 'found') break;
+      if (attempt === 2) {
+        await this.waitForClickable(media, TIMEOUTS.MEDIUM_WAIT);
+        break;
+      }
+
+      logger.warn("Media folder 'AT Test Data' showed '{}' for '{}' (attempt {}), re-opening folder", outcome, mediaName, attempt);
+      const backBtn = this.el("//input[@placeholder='Search Assets...']/ancestor::div[3]//button").first();
+      if (await backBtn.isVisible().catch(() => false)) {
+        await this.safeClick(backBtn);
+        await this.waitForVisible(folder, TIMEOUTS.MEDIUM_WAIT);
+      }
+    }
+
     await this.waitForClickable(media);
     await this.safeClick(media);
     logger.info('Selected sample media: {}', mediaName);
@@ -381,13 +483,8 @@ class TemplatePage extends BasePage {
    */
   async fillTemplateTextArea(message, templateType) {
     logger.info('Attempting to fill template text area for {} template', templateType);
-    expect(
-      await this.exists("//div[@data-placeholder='Enter Template Text']"),
-      'Template text area is not accessible',
-    ).toBe(true);
-
     const fullMessage = `${message}\n${currentTimePrinter()}`;
-    await this.waitForVisible(this.templateTextArea);
+    await expect(this.templateTextArea, 'Template text area is not accessible').toBeVisible({ timeout: TIMEOUTS.LONG_WAIT });
     await this.replaceEditableText(this.templateTextArea, fullMessage);
 
     const entered = ((await this.templateTextArea.textContent()) || '').trim();
@@ -407,7 +504,7 @@ class TemplatePage extends BasePage {
   async replaceEditableText(target, text) {
     const locator = this.loc(target);
     await locator.click();
-    await locator.press('Control+A');
+    await locator.press(process.platform === 'darwin' ? 'Meta+A' : 'Control+A');
     await locator.press('Delete');
     const lines = text.replace(/\r\n/g, '\n').split('\n');
     for (let i = 0; i < lines.length; i += 1) {
