@@ -1,0 +1,2909 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Chat360 | Ultimate Dashboard</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&family=Fira+Code:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link
+      rel="stylesheet"
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
+    />
+    <style>
+      :root {
+        /* Core Variables - Exact Default Dark/CRT Theme from original Chat360 Ultimate Dashboard */
+        --bg-primary: #050505;
+        --bg-secondary: #0d0d0d;
+        --bg-tertiary: #1a1a1a;
+        --bg-card: #131314;
+        --text-primary: #e0e0e0;
+        --text-secondary: #888;
+        --text-bright: #fff;
+
+        /* Neon Palette */
+        --neon-green: #00ff41;
+        --neon-blue: #00d8ff;
+        --neon-red: #ff0055;
+        --neon-yellow: #fcee0a;
+        --neon-purple: #bd00ff;
+        --neon-cyan: #00ffff;
+
+        /* Borders */
+        --border-subtle: #1f1f1f;
+        --border-medium: #333;
+        --border-bright: #555;
+
+        /* Fonts */
+        --font-mono: "Share Tech Mono", monospace;
+        --font-display: "Rajdhani", sans-serif;
+        --font-terminal: "Fira Code", monospace;
+
+        /* Effects */
+        --crt-opacity: 0.45;
+        --glass-blur: 0px;
+        --shadow-card: none;
+        --glass-bg: rgba(13, 13, 13, 0.78);
+        --glass-border: rgba(255, 255, 255, 0.08);
+        --glass-highlight: rgba(255, 255, 255, 0.03);
+        --neon-grad-green: linear-gradient(135deg, #00ff41, #008f24);
+        --neon-grad-red: linear-gradient(135deg, #ff0055, #8f0030);
+        --neon-grad-blue: linear-gradient(135deg, #00d8ff, #00608f);
+      }
+
+      [data-theme="transparent"] {
+        --bg-primary: #1a1a2e;
+        --bg-secondary: rgba(255, 255, 255, 0.05);
+        --bg-tertiary: rgba(255, 255, 255, 0.1);
+        --bg-card: rgba(20, 20, 25, 0.42);
+        --text-primary: #e0e0e0;
+        --text-secondary: #aaa;
+        --text-bright: #fff;
+        --border-medium: rgba(255, 255, 255, 0.12);
+        --crt-opacity: 0;
+        --glass-blur: 12px;
+        --shadow-card: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+      }
+
+      [data-theme="light"] {
+        --bg-primary: #f0f2f5;
+        --bg-secondary: #ffffff;
+        --bg-tertiary: #e4e6eb;
+        --bg-card: #ffffff;
+        --text-primary: #0d1117;
+        --text-secondary: #5a6070;
+        --text-bright: #000;
+        --border-subtle: #e5e7eb;
+        --border-medium: #d1d5db;
+        --border-bright: #9ca3af;
+        --neon-green: #008a35;
+        --neon-blue: #006bb3;
+        --neon-red: #c9003c;
+        --neon-yellow: #a37b00;
+        --neon-purple: #7c00c2;
+        --neon-cyan: #007d8c;
+        --crt-opacity: 0;
+        --glass-blur: 0px;
+        --glass-bg: rgba(255, 255, 255, 0.96);
+        --glass-border: #d1d5db;
+        --shadow-card: 0 2px 6px rgba(0, 0, 0, 0.08);
+      }
+
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+
+      body {
+        background-color: var(--bg-primary);
+        color: var(--text-primary);
+        font-family: var(--font-display);
+        overflow: hidden;
+        height: 100vh;
+      }
+
+      .bg-pattern {
+        position: fixed; inset: 0; z-index: -1; pointer-events: none;
+        background:
+          radial-gradient(circle at 15% 50%, rgba(68, 0, 255, 0.15), transparent 25%),
+          radial-gradient(circle at 85% 30%, rgba(0, 255, 200, 0.15), transparent 25%);
+        filter: blur(100px); opacity: 0.4;
+      }
+
+      body::before {
+        content: " "; display: block; position: fixed; inset: 0;
+        background:
+          linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%),
+          linear-gradient(90deg, rgba(255, 0, 0, 0.04), rgba(0, 255, 0, 0.015), rgba(0, 0, 255, 0.04));
+        z-index: 9997; background-size: 100% 2px, 3px 100%;
+        pointer-events: none; opacity: var(--crt-opacity);
+      }
+
+      /* Layout (Exact 240px Sidebar + Content + Bottom Debug Console) */
+      .app-layout {
+        display: grid;
+        grid-template-columns: 240px 1fr;
+        height: calc(100vh - 30px);
+      }
+
+      .sidebar {
+        background: var(--bg-secondary);
+        border-right: 1px solid var(--border-medium);
+        padding: 15px;
+        display: flex;
+        flex-direction: column;
+        backdrop-filter: blur(var(--glass-blur));
+        overflow-y: auto;
+      }
+
+      .logo {
+        font-family: var(--font-mono);
+        font-size: 1.4rem;
+        color: var(--neon-green);
+        text-align: center;
+        padding: 15px 0;
+        border-bottom: 1px solid var(--border-medium);
+        margin-bottom: 20px;
+        letter-spacing: 2px;
+      }
+
+      .nav-item {
+        color: var(--text-secondary);
+        padding: 12px 15px;
+        cursor: pointer;
+        border-radius: 4px;
+        margin-bottom: 5px;
+        transition: all 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        font-size: 0.9rem;
+        font-family: var(--font-display);
+        font-weight: 600;
+        position: relative;
+        user-select: none;
+        display: flex;
+        align-items: center;
+      }
+      .nav-item i { width: 22px; transition: all 0.2s; }
+      .nav-item:hover { background: rgba(255, 255, 255, 0.06); color: var(--text-primary); padding-left: 22px; }
+      [data-theme="light"] .nav-item:hover { background: var(--bg-tertiary); }
+      .nav-item.active {
+        background: linear-gradient(90deg, rgba(0, 255, 65, 0.12) 0%, transparent 100%);
+        color: var(--neon-green);
+        box-shadow: inset 3px 0 0 var(--neon-green);
+      }
+      .nav-item.active i { text-shadow: 0 0 10px var(--neon-green); color: var(--neon-green); }
+      .nav-item.active::after {
+        content: ""; position: absolute; right: 10px;
+        width: 6px; height: 6px; background: var(--neon-green);
+        border-radius: 50%; box-shadow: 0 0 10px var(--neon-green);
+      }
+
+      .theme-toggles {
+        margin-top: auto;
+        padding-top: 16px;
+        border-top: 1px solid var(--border-medium);
+      }
+      .toggle-btn {
+        display: block; width: 100%; padding: 8px; margin-bottom: 6px;
+        background: transparent; border: 1px solid var(--border-medium);
+        color: var(--text-secondary); cursor: pointer; font-size: 0.8rem;
+        border-radius: 4px; transition: all 0.2s; font-family: var(--font-display); font-weight: 600;
+      }
+      .toggle-btn:hover, .toggle-btn.active {
+        border-color: var(--neon-green); color: var(--neon-green);
+      }
+
+      .sidebar-status {
+        margin-top: 14px; font-size: 12px; color: var(--text-secondary);
+        padding: 8px 0 0; font-family: var(--font-mono);
+      }
+      .live-dot {
+        display: inline-block; width: 7px; height: 7px; border-radius: 50%;
+        background: var(--neon-green); margin-right: 4px;
+        box-shadow: 0 0 8px var(--neon-green); animation: blink 1.4s infinite;
+      }
+      .live-dot.warn { background: var(--neon-yellow); box-shadow: none; }
+      .live-dot.off { background: var(--neon-red); box-shadow: none; animation: none; }
+
+      .content { overflow-y: auto; padding: 20px 24px 40px; position: relative; }
+
+      /* Header Bar (Exact match to original) */
+      .header-bar {
+        display: flex; justify-content: space-between; align-items: center;
+        margin-bottom: 22px; padding-bottom: 18px;
+        border-bottom: 1px solid var(--border-medium);
+        gap: 14px; flex-wrap: wrap;
+      }
+      .page-title {
+        font-family: var(--font-mono); font-size: 1.85rem;
+        color: var(--text-bright); text-transform: uppercase; letter-spacing: 1px;
+        line-height: 1.05;
+      }
+      .header-right { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+
+      .filter-controls { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+      .filter-dropdown { display: flex; flex-direction: column; gap: 2px; }
+      .filter-label {
+        font-family: var(--font-mono); font-size: 0.65rem;
+        color: var(--neon-blue); text-transform: uppercase; letter-spacing: 1px; margin-left: 2px;
+      }
+      .filter-select {
+        appearance: none;
+        background: var(--bg-secondary);
+        border: 1px solid var(--border-medium);
+        color: var(--text-bright);
+        padding: 7px 30px 7px 10px;
+        border-radius: 3px;
+        font-family: var(--font-display); font-weight: 600; font-size: 0.9rem;
+        cursor: pointer; min-width: 148px;
+        background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2300D8FF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
+        background-repeat: no-repeat; background-position: right 8px center; background-size: 14px;
+      }
+      .filter-select:hover { border-color: var(--neon-blue); }
+      .filter-select:focus { outline: none; border-color: var(--neon-green); color: var(--neon-green); }
+      .filter-select option { background: var(--bg-secondary); color: var(--text-primary); font-family: var(--font-mono); }
+
+      .btn-action {
+        background: rgba(0, 255, 65, 0.08);
+        border: 1px solid var(--neon-green);
+        color: var(--neon-green);
+        padding: 8px 16px; cursor: pointer;
+        font-family: var(--font-mono); font-size: 0.82rem;
+        border-radius: 4px; transition: all 0.2s;
+        text-decoration: none; display: inline-flex; align-items: center; gap: 6px;
+        white-space: nowrap;
+      }
+      .btn-action:hover { background: var(--neon-green); color: #000; box-shadow: 0 0 12px rgba(0, 255, 65, 0.45); }
+      .btn-action.blue { border-color: var(--neon-blue); color: var(--neon-blue); background: rgba(0, 216, 255, 0.08); }
+      .btn-action.blue:hover { background: var(--neon-blue); color: #000; }
+      .btn-action.red { border-color: var(--neon-red); color: var(--neon-red); background: rgba(255, 0, 85, 0.08); }
+      .btn-action.red:hover { background: var(--neon-red); color: #fff; }
+      .btn-action.sm { padding: 5px 10px; font-size: 0.74rem; }
+
+      /* Cards & Tables */
+      .card {
+        background: var(--bg-card);
+        border: 1px solid var(--border-medium);
+        border-radius: 8px; padding: 20px; margin-bottom: 20px;
+        box-shadow: var(--shadow-card);
+        backdrop-filter: blur(var(--glass-blur));
+      }
+      .card:hover { border-color: var(--neon-green); }
+      .card-header {
+        font-family: var(--font-mono); font-size: 0.9rem;
+        color: var(--text-primary); letter-spacing: 0.8px; text-transform: uppercase;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .metric-big { font-size: 2.5rem; font-weight: 700; font-family: var(--font-mono); margin-top: 4px; line-height: 1.1; }
+      .text-green { color: var(--neon-green) !important; }
+      .text-red { color: var(--neon-red) !important; }
+      .text-blue { color: var(--neon-blue) !important; }
+      .text-yellow { color: var(--neon-yellow) !important; }
+      .text-purple { color: var(--neon-purple) !important; }
+      .text-secondary { color: var(--text-secondary) !important; }
+
+      .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 15px; margin-bottom: 20px; }
+      .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+      .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+      .grid-1-1 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+      @media (max-width: 1120px) {
+        .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .grid-2-1, .grid-1-2, .grid-1-1 { grid-template-columns: 1fr; }
+      }
+
+      .cyber-table { width: 100%; border-collapse: collapse; }
+      .cyber-table th, .cyber-table td {
+        padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border-medium);
+      }
+      .cyber-table th { color: var(--text-secondary); font-family: var(--font-mono); font-size: 0.78rem; text-transform: uppercase; white-space: nowrap; }
+      .cyber-table td { color: var(--text-primary); font-size: 0.92rem; }
+      .cyber-table tbody tr:hover { background: rgba(255, 255, 255, 0.03); }
+      [data-theme="light"] .cyber-table tbody tr:hover { background: var(--bg-tertiary); }
+
+      /* Smart Report KPI Cards (exact match) */
+      .sr-header {
+        display: flex; align-items: center; justify-content: space-between; gap: 12px;
+        margin-bottom: 18px; flex-wrap: wrap;
+      }
+      .grade-badge {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 44px; height: 44px; border-radius: 8px;
+        font-family: var(--font-mono); font-size: 1.25rem; font-weight: 700;
+        background: var(--neon-green); color: #000;
+        box-shadow: 0 0 18px rgba(0, 255, 65, 0.35);
+      }
+      .grade-badge.bad { background: var(--neon-red); color: #fff; box-shadow: 0 0 18px rgba(255, 0, 85, 0.35); }
+      .grade-badge.mid { background: var(--neon-yellow); color: #000; box-shadow: 0 0 18px rgba(252, 238, 10, 0.35); }
+      .sr-kpi-layout {
+        display: grid; grid-template-columns: 200px repeat(5, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px;
+      }
+      @media (max-width: 1180px) { .sr-kpi-layout { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+      .kpi-card {
+        background: var(--bg-card); border: 1px solid var(--border-medium);
+        border-radius: 12px; padding: 18px;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        box-shadow: var(--shadow-card);
+      }
+      .kpi-card.ring-card { grid-row: span 2; border-color: var(--neon-green); }
+      .kpi-val { font-family: var(--font-mono); font-size: 2rem; font-weight: 700; color: var(--text-bright); }
+      .kpi-label { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 1px; color: var(--text-secondary); text-transform: uppercase; margin-top: 4px; }
+
+      /* Live Status Banner (only visible when actively running or viewing archive) */
+      .live-banner {
+        display: none; align-items: center; justify-content: space-between;
+        padding: 9px 14px; border-radius: 6px; margin-bottom: 14px;
+        font-family: var(--font-mono); font-size: 0.8rem;
+      }
+      .live-banner.show { display: flex; }
+      .live-banner.running { background: rgba(0, 216, 255, 0.1); border: 1px solid var(--neon-blue); color: var(--neon-blue); }
+      .live-banner.archive { background: rgba(189, 0, 255, 0.12); border: 1px solid var(--neon-purple); color: var(--text-bright); }
+
+      /* Real-Time Telemetry Bar + Segmented Progress Bar + 9-Card KPI Strip */
+      .rt-strip {
+        background: var(--bg-card);
+        border: 1px solid var(--border-medium);
+        border-radius: 8px;
+        margin-bottom: 18px;
+        overflow: hidden;
+        box-shadow: var(--shadow-card);
+        backdrop-filter: blur(var(--glass-blur));
+      }
+      .rt-meta-row {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 9px 14px;
+        font-family: var(--font-mono); font-size: 0.74rem;
+      }
+      .rt-chip {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 3px 9px; border-radius: 4px;
+        background: var(--bg-primary); border: 1px solid var(--border-medium);
+        color: var(--text-primary); white-space: nowrap;
+      }
+      .rt-chip.live { border-color: var(--neon-green); color: var(--neon-green); border-radius: 999px; }
+      .rt-chip.warn { border-color: var(--neon-yellow); color: var(--neon-yellow); border-radius: 999px; }
+      .rt-chip.prod { border-color: var(--neon-red); color: var(--neon-red); }
+      .rt-chip.stage { border-color: var(--neon-blue); color: var(--neon-blue); }
+      .rt-chip.running { border-color: var(--neon-blue); color: var(--neon-blue); animation: blink 1.4s infinite; }
+      .rt-chip.failed { border-color: var(--neon-red); color: var(--neon-red); }
+      .rt-chip.passed { border-color: var(--neon-green); color: var(--neon-green); }
+      .rt-right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+      .rt-progress-track {
+        height: 6px; width: 100%; background: var(--bg-primary);
+        display: flex; overflow: hidden;
+      }
+      .rt-seg { height: 100%; transition: width 0.3s ease; }
+      .rt-seg.pass { background: var(--neon-green); }
+      .rt-seg.flaky { background: var(--neon-yellow); }
+      .rt-seg.fail { background: var(--neon-red); }
+      .rt-seg.skip { background: #8f9bb3; }
+      .rt-seg.run { background: linear-gradient(90deg, var(--neon-blue), var(--neon-cyan), var(--neon-blue)); background-size: 200% 100%; animation: rtSlide 1.5s linear infinite; }
+      @keyframes rtSlide { 0% { background-position: 0% 0; } 100% { background-position: 200% 0; } }
+
+      .rt-kpi-grid {
+        display: grid;
+        grid-template-columns: repeat(9, minmax(0, 1fr));
+        gap: 10px;
+        margin-bottom: 18px;
+      }
+      @media (max-width: 1200px) { .rt-kpi-grid { grid-template-columns: repeat(auto-fit, minmax(122px, 1fr)); } }
+      .rt-kpi {
+        background: var(--bg-card);
+        border: 1px solid var(--border-medium);
+        border-left: 3px solid var(--rt-accent, var(--border-bright));
+        border-radius: 6px;
+        padding: 11px 12px;
+        cursor: pointer;
+        transition: transform 0.14s, border-color 0.18s;
+        box-shadow: var(--shadow-card);
+      }
+      .rt-kpi:hover { transform: translateY(-2px); border-color: var(--rt-accent, var(--neon-green)); }
+      .rt-kpi.pulsing { box-shadow: 0 0 14px rgba(0, 216, 255, 0.3); }
+      .rt-kpi-label { font-family: var(--font-mono); font-size: 0.66rem; color: var(--text-secondary); letter-spacing: 0.7px; text-transform: uppercase; }
+      .rt-kpi-val { font-family: var(--font-mono); font-size: 1.65rem; font-weight: 700; color: var(--rt-accent, var(--text-bright)); line-height: 1.15; margin-top: 2px; }
+      .rt-kpi-sub { font-family: var(--font-mono); font-size: 0.68rem; color: var(--text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+      /* Live Suite Progress Cards */
+      .rt-suite-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .rt-suite-card {
+        background: var(--bg-primary);
+        border: 1px solid var(--border-medium);
+        border-radius: 6px;
+        padding: 11px 12px;
+        cursor: pointer;
+        transition: border-color 0.16s, transform 0.14s;
+      }
+      .rt-suite-card:hover { border-color: var(--neon-green); transform: translateY(-1px); }
+      .rt-suite-card.active-suite { border-color: var(--neon-blue); box-shadow: 0 0 10px rgba(0, 216, 255, 0.2); }
+      .rt-suite-bar { height: 4px; background: var(--bg-tertiary); border-radius: 2px; overflow: hidden; display: flex; margin: 7px 0 6px; }
+      .nav-badge {
+        margin-left: auto; font-family: var(--font-mono); font-size: 0.68rem;
+        padding: 1px 6px; border-radius: 10px; background: var(--bg-tertiary); color: var(--text-primary);
+      }
+      .nav-badge.danger { background: rgba(255, 0, 85, 0.2); color: var(--neon-red); }
+      .nav-badge.live { background: rgba(0, 216, 255, 0.2); color: var(--neon-blue); }
+
+      /* Dedicated LIVE EXECUTION section styles */
+      .live-mode-bar {
+        display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px;
+      }
+      .mode-btn {
+        padding: 7px 6px; font-family: var(--font-mono); font-size: 0.7rem; font-weight: 700;
+        border: 1px solid var(--border-medium); border-radius: 4px; cursor: pointer;
+        background: var(--bg-primary); color: var(--text-secondary); text-align: center;
+      }
+      .mode-btn.active.live-m { border-color: var(--neon-green); color: var(--neon-green); background: rgba(0, 255, 65, 0.08); }
+      .mode-btn.active.hist-m { border-color: var(--neon-blue); color: var(--neon-blue); background: rgba(0, 216, 255, 0.08); }
+
+      .live-kpi-10 {
+        display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 8px; margin-bottom: 16px;
+      }
+      @media (max-width: 1320px) { .live-kpi-10 { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+      @media (max-width: 720px) { .live-kpi-10 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+      .live-exec-badge {
+        display: inline-flex; align-items: center; gap: 6px;
+        padding: 4px 11px; border-radius: 999px;
+        font-family: var(--font-mono); font-size: 0.74rem; font-weight: 700; text-transform: uppercase;
+        border: 1px solid var(--border-medium); background: var(--bg-primary); color: var(--text-secondary);
+      }
+      .live-exec-badge.active-live { border-color: var(--neon-red); color: #fff; background: rgba(255, 0, 85, 0.25); animation: blink 1.2s infinite; }
+      .live-exec-badge.completed { border-color: var(--neon-green); color: var(--neon-green); }
+      .live-exec-badge.failed, .live-exec-badge.interrupted, .live-exec-badge.conn-lost { border-color: var(--neon-red); color: var(--neon-red); }
+
+      .suite-acc {
+        border: 1px solid var(--border-medium); border-radius: 6px; margin-bottom: 8px; background: var(--bg-primary); overflow: hidden;
+      }
+      .suite-acc-head {
+        display: flex; align-items: center; gap: 12px; padding: 10px 14px; cursor: pointer; flex-wrap: wrap;
+        font-family: var(--font-mono); font-size: 0.8rem;
+      }
+      .suite-acc-head:hover { background: rgba(255, 255, 255, 0.03); }
+      .suite-acc-body { display: none; border-top: 1px solid var(--border-subtle); padding: 8px 14px; }
+      .suite-acc.open .suite-acc-body { display: block; }
+
+      .chip-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+      .q-chip {
+        padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border-medium);
+        background: var(--bg-primary); color: var(--text-secondary);
+        font-family: var(--font-mono); font-size: 0.72rem; cursor: pointer;
+      }
+      .q-chip.active { border-color: var(--neon-green); color: var(--neon-green); background: rgba(0, 255, 65, 0.08); }
+
+      .timeline-list { max-height: 360px; overflow-y: auto; font-family: var(--font-mono); font-size: 0.75rem; }
+      .tl-row { display: grid; grid-template-columns: 78px 118px 1fr; gap: 8px; padding: 7px 6px; border-bottom: 1px solid var(--border-subtle); align-items: start; }
+      .tl-type { text-transform: uppercase; font-weight: 700; font-size: 0.68rem; }
+      .cat-badge {
+        display: inline-block; padding: 1px 6px; border-radius: 3px; font-family: var(--font-mono);
+        font-size: 0.68rem; font-weight: 700; border: 1px solid var(--neon-yellow); color: var(--neon-yellow);
+      }
+
+      /* Views */
+      .view-section { display: none; animation: fadeIn 0.25s ease-out; }
+      .view-section.active { display: block; }
+      @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes blink { 50% { opacity: 0.45; } }
+
+      /* Anomaly / Failure Cards (Black Box) */
+      .anomaly-card {
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        padding: 16px 20px; border-radius: 6px; margin-bottom: 12px;
+        background: rgba(255, 0, 85, 0.05); border: 1px solid var(--neon-red);
+      }
+      .anomaly-card.flaky { border-color: var(--neon-yellow); background: rgba(252, 238, 10, 0.05); }
+
+      /* Slowest Test Row & Stability Badge */
+      .slow-row {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 10px 8px; border-bottom: 1px solid var(--border-subtle);
+        gap: 10px; font-size: 0.92rem;
+      }
+      .slow-row:hover { background: rgba(255, 255, 255, 0.03); }
+      .stability-card {
+        background: var(--bg-primary); border: 1px solid var(--border-medium);
+        border-radius: 6px; padding: 10px 12px; font-family: var(--font-mono); font-size: 0.76rem;
+      }
+      .po-chip {
+        background: var(--bg-primary); border: 1px solid var(--border-medium);
+        border-radius: 6px; padding: 10px; text-align: center;
+        font-family: var(--font-mono); font-size: 0.76rem; color: var(--neon-blue);
+      }
+
+      /* Modals (Exact Split Debug Console Modal + Jenkins Build Modal) */
+      .modal-overlay {
+        position: fixed; inset: 0; background: rgba(0, 0, 0, 0.85);
+        backdrop-filter: blur(8px); display: none; z-index: 10000;
+        justify-content: center; align-items: center; padding: 16px;
+      }
+      .modal-overlay.open { display: flex; }
+      .modal {
+        background: var(--bg-secondary); border: 1px solid var(--neon-green);
+        border-radius: 8px; width: 95%; max-width: 1520px; height: 90vh;
+        display: flex; flex-direction: column;
+        box-shadow: 0 0 50px rgba(0, 255, 65, 0.15); overflow: hidden;
+      }
+      .modal-header {
+        padding: 14px 22px; border-bottom: 1px solid var(--border-medium);
+        display: flex; justify-content: space-between; align-items: center;
+        background: rgba(0, 255, 65, 0.05); flex-shrink: 0; gap: 12px;
+      }
+      .modal-body { padding: 0; display: flex; flex: 1; overflow: hidden; }
+      .debug-logs {
+        flex: 2; background: #050505; color: #e2e8f0; padding: 18px;
+        border-right: 1px solid var(--border-medium);
+        border-left: 3px solid var(--neon-green);
+        font-family: var(--font-terminal); font-size: 0.82rem; line-height: 1.55;
+        overflow-y: auto; white-space: pre-wrap; word-break: break-word;
+      }
+      .debug-media {
+        flex: 1; background: #0a0a0a; padding: 18px;
+        display: flex; flex-direction: column; gap: 14px;
+        overflow-y: auto; align-items: stretch;
+      }
+      .debug-media img, .debug-media video {
+        width: 100%; border: 1px solid var(--border-medium); border-radius: 4px; background: #000;
+      }
+      #buildModal .modal { max-width: 580px; height: auto; max-height: 90vh; }
+      #buildModal .modal-body { display: block; padding: 24px; overflow-y: auto; }
+      .jenkins-label {
+        display: block; font-family: var(--font-mono); font-size: 0.75rem;
+        color: var(--neon-blue); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px;
+      }
+      .jenkins-input {
+        width: 100%; background: var(--bg-primary); border: 1px solid var(--border-medium);
+        color: var(--text-primary); padding: 9px 12px; border-radius: 4px;
+        font-family: var(--font-mono); font-size: 0.85rem; margin-bottom: 14px;
+      }
+      .jenkins-input:focus { outline: none; border-color: var(--neon-green); }
+
+      /* Bottom Persistent Debug Console Drawer (Exact Match) */
+      .debug-console {
+        position: fixed; bottom: 0; left: 0; right: 0;
+        background: #0a0a0a; border-top: 2px solid var(--neon-red);
+        z-index: 9998; font-family: var(--font-terminal); font-size: 0.78rem;
+        display: flex; flex-direction: column; transition: height 0.2s ease;
+      }
+      .debug-console.collapsed { height: 30px; }
+      .debug-console.expanded { height: 210px; }
+      .debug-console-header {
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 4px 15px; background: #111; border-bottom: 1px solid #2a2a2a;
+        cursor: pointer; height: 30px; flex-shrink: 0;
+      }
+      .debug-console-title {
+        color: var(--neon-red); font-weight: 700; letter-spacing: 1px;
+        display: flex; align-items: center; gap: 8px;
+      }
+      .debug-console-title .badge {
+        background: var(--neon-green); color: #000; padding: 1px 6px;
+        border-radius: 3px; font-size: 0.7rem; font-weight: 700;
+      }
+      .debug-console-controls { display: flex; gap: 8px; }
+      .debug-console-btn {
+        background: transparent; border: 1px solid #444; color: #bbb;
+        padding: 2px 9px; border-radius: 3px; cursor: pointer; font-size: 0.72rem;
+      }
+      .debug-console-btn:hover { border-color: var(--neon-green); color: var(--neon-green); }
+      .debug-console-body { flex: 1; overflow-y: auto; padding: 8px 14px; color: #d8dee9; }
+      .debug-console.collapsed .debug-console-body { display: none; }
+      .debug-log-entry { padding: 2px 0; border-bottom: 1px solid rgba(255, 255, 255, 0.04); display: flex; gap: 10px; }
+
+      /* Toast Notifications (positioned cleanly above bottom Debug Console drawer) */
+      .toast-container { position: fixed; bottom: 42px; right: 20px; z-index: 10001; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+      .toast {
+        background: var(--glass-bg); backdrop-filter: blur(10px);
+        border: 1px solid var(--glass-border); border-left: 4px solid var(--neon-green);
+        padding: 12px 18px; border-radius: 4px; min-width: 260px; color: var(--text-primary);
+        font-family: var(--font-mono); font-size: 0.8rem; box-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+      }
+      .toast.error { border-left-color: var(--neon-red); }
+      .toast.info { border-left-color: var(--neon-blue); }
+
+      /* Status Pill Helpers */
+      .st-pill {
+        display: inline-flex; align-items: center; gap: 5px;
+        font-family: var(--font-mono); font-size: 0.76rem; font-weight: 700; text-transform: uppercase;
+      }
+      .st-pill.passed { color: var(--neon-green); }
+      .st-pill.failed, .st-pill.interrupted { color: var(--neon-red); }
+      .st-pill.running { color: var(--neon-blue); }
+      .st-pill.retrying, .st-pill.flaky { color: var(--neon-yellow); }
+      .st-pill.skipped, .st-pill.queued, .st-pill.blocked { color: var(--text-secondary); }
+      .source-tag {
+        font-family: var(--font-mono); font-size: 0.68rem; padding: 2px 6px;
+        border-radius: 3px; border: 1px solid var(--border-medium); text-transform: uppercase;
+      }
+      .source-tag.playwright { color: var(--neon-green); border-color: var(--neon-green); }
+      .source-tag.selenium { color: var(--neon-blue); border-color: var(--neon-blue); }
+    </style>
+  </head>
+  <body data-theme="default">
+    <div class="toast-container" id="toastContainer"></div>
+    <div class="bg-pattern"></div>
+
+    <div class="app-layout">
+      <!-- EXACT ORIGINAL SIDEBAR -->
+      <aside class="sidebar">
+        <div class="logo"><i class="fas fa-robot"></i> CHAT360</div>
+        <div class="live-mode-bar" title="Switch cleanly between Live Execution and Historical Reports">
+          <button class="mode-btn live-m" id="modeLiveBtn"><i class="fas fa-broadcast-tower"></i> LIVE</button>
+          <button class="mode-btn active hist-m" id="modeHistBtn"><i class="fas fa-history"></i> HISTORY</button>
+        </div>
+        <nav id="navMenu">
+          <div class="nav-item" data-view="live">
+            <i class="fas fa-satellite-dish"></i> LIVE EXECUTION
+            <span class="nav-badge live" id="navBadgeLive">IDLE</span>
+          </div>
+          <div class="nav-item active" data-view="dashboard">
+            <i class="fas fa-grip-horizontal"></i> DASHBOARD
+          </div>
+          <div class="nav-item" data-view="smart-report">
+            <i class="fas fa-brain text-purple"></i> SMART REPORT
+          </div>
+          <div class="nav-item" data-view="blackbox">
+            <i class="fas fa-cube"></i> BLACK BOX
+            <span class="nav-badge danger" id="navBadgeFailed">0</span>
+          </div>
+          <div class="nav-item" data-view="operations">
+            <i class="fas fa-cogs"></i> OPERATIONS
+            <span class="nav-badge live" id="navBadgeRunning">0</span>
+          </div>
+          <div class="nav-item" data-view="terminal">
+            <i class="fas fa-terminal"></i> INSIGHTS
+          </div>
+          <div class="nav-item" data-view="logs">
+            <i class="fas fa-file-alt"></i> LIVE LOGS
+          </div>
+          <div class="nav-item" data-view="archives">
+            <i class="fas fa-history"></i> ARCHIVES
+          </div>
+          <div class="nav-item" data-view="jenkins">
+            <i class="fab fa-jenkins"></i> JENKINS
+          </div>
+        </nav>
+
+        <div class="theme-toggles">
+          <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px;font-family:var(--font-mono)">
+            THEMETOGGLE // SYSTEM
+          </div>
+          <button class="toggle-btn active" data-theme-btn="default">
+            <i class="fas fa-moon"></i> Dark (CRT)
+          </button>
+          <button class="toggle-btn" data-theme-btn="transparent">
+            <i class="fas fa-glass-cheers"></i> Transparent
+          </button>
+          <button class="toggle-btn" data-theme-btn="light">
+            <i class="fas fa-sun"></i> Light
+          </button>
+        </div>
+
+        <div class="sidebar-status">
+          <div>
+            SYSTEM: <span class="text-green">ONLINE</span>
+          </div>
+          <div id="clock" style="margin-top:3px">--:--:--</div>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="content" id="mainScroll">
+        <!-- EXACT ORIGINAL HEADER BAR -->
+        <header class="header-bar">
+          <div class="page-title" id="pageTitle">TEST DASHBOARD</div>
+          <div class="header-right">
+            <div class="filter-controls">
+              <div class="filter-dropdown">
+                <span class="filter-label">Environment</span>
+                <select id="envFilter" class="filter-select">
+                  <option value="all">Recent Runs</option>
+                  <option value="production">Production</option>
+                  <option value="staging">Staging</option>
+                </select>
+              </div>
+              <div class="filter-dropdown">
+                <span class="filter-label">Suite</span>
+                <select id="suiteFilter" class="filter-select">
+                  <option value="all">All Suites</option>
+                </select>
+              </div>
+              <div class="filter-dropdown">
+                <span class="filter-label">Execution Time</span>
+                <select id="timeFilter" class="filter-select">
+                  <option value="latest">Latest Run</option>
+                </select>
+              </div>
+            </div>
+            <button class="btn-action" id="btnExport"><i class="fas fa-download"></i> EXPORT</button>
+            <button class="btn-action" id="btnRunBuild"><i class="fas fa-play"></i> RUN BUILD</button>
+          </div>
+        </header>
+
+        <!-- Dynamic Live / Archive Banner -->
+        <div id="liveBanner" class="live-banner">
+          <span id="liveBannerText"></span>
+          <button class="btn-action sm" id="btnReturnLatest" style="display:none">RETURN TO LATEST</button>
+        </div>
+
+        <!-- REAL-TIME TELEMETRY STRIP + SEGMENTED PROGRESS BAR (visible across ALL views) -->
+        <div class="rt-strip" id="rtStrip">
+          <div class="rt-meta-row">
+            <span class="rt-chip live" id="rtConnChip"><span class="live-dot" id="rtConnDot"></span><span id="rtConnText">LIVE SSE</span></span>
+            <span class="rt-chip" id="rtRunId">NO RUN</span>
+            <span class="rt-chip" id="rtEnvChip">ENV: —</span>
+            <span class="rt-chip" id="rtProfileChip">PROFILE: —</span>
+            <span class="rt-chip" id="rtBrowserChip">BROWSER: —</span>
+            <span class="rt-chip" id="rtStatusChip">STATUS: IDLE</span>
+            <div class="rt-right">
+              <span class="rt-chip" id="rtElapsed"><i class="far fa-clock"></i> 0.0s</span>
+              <span class="rt-chip" id="rtPct">0%</span>
+              <a class="btn-action sm blue" href="/playwright-report/" target="_blank" rel="noopener" title="Open native Playwright HTML report"><i class="fas fa-up-right-from-square"></i> HTML REPORT</a>
+            </div>
+          </div>
+          <div class="rt-progress-track" title="Live execution progress (Passed / Flaky / Failed / Skipped / Running)">
+            <div class="rt-seg pass" id="rtProgPass" style="width:0%"></div>
+            <div class="rt-seg flaky" id="rtProgFlaky" style="width:0%"></div>
+            <div class="rt-seg fail" id="rtProgFail" style="width:0%"></div>
+            <div class="rt-seg skip" id="rtProgSkip" style="width:0%"></div>
+            <div class="rt-seg run" id="rtProgRun" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- ═══════════════════ VIEW 0: DEDICATED LIVE EXECUTION MONITOR ═══════════════════ -->
+        <section id="view-live" class="view-section">
+          <!-- TOP: Live Execution Header -->
+          <article class="card" style="padding:16px 18px;margin-bottom:16px">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <span class="live-exec-badge" id="lvExecBadge">IDLE</span>
+                <strong style="font-family:var(--font-mono);font-size:1rem;color:var(--text-bright)" id="lvRunId">NO ACTIVE RUN</strong>
+                <span class="rt-chip" id="lvEnvChip">ENV: —</span>
+                <span class="rt-chip" id="lvBrowserChip">BROWSER: —</span>
+                <span class="rt-chip" id="lvSuiteChip">SUITE: —</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-family:var(--font-mono);font-size:0.74rem">
+                <span class="rt-chip" id="lvStartTime">Start: —</span>
+                <span class="rt-chip" id="lvDuration"><i class="far fa-clock"></i> 0.0s</span>
+                <span class="rt-chip" id="lvUpdated">Updated: —</span>
+                <span class="rt-chip live" id="lvConnBadge"><span class="live-dot" id="lvConnDot"></span><span id="lvConnLabel">SSE</span></span>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.72rem;color:var(--text-secondary);margin-bottom:5px">
+              <span id="lvProgressFormula">Execution Progress = Completed / Total × 100</span>
+              <span id="lvProgressPct" class="text-green">0%</span>
+            </div>
+            <div class="rt-progress-track" style="height:8px;border-radius:4px">
+              <div class="rt-seg pass" id="lvSegPass" style="width:0%"></div>
+              <div class="rt-seg flaky" id="lvSegFlaky" style="width:0%"></div>
+              <div class="rt-seg fail" id="lvSegFail" style="width:0%"></div>
+              <div class="rt-seg skip" id="lvSegSkip" style="width:0%"></div>
+              <div class="rt-seg run" id="lvSegRun" style="width:0%"></div>
+            </div>
+          </article>
+
+          <!-- SECOND: 10 Live Summary KPI Cards -->
+          <div class="live-kpi-10">
+            <div class="rt-kpi" style="--rt-accent:var(--text-bright)"><div class="rt-kpi-label">Total</div><div class="rt-kpi-val" id="lvTotal">0</div><div class="rt-kpi-sub">discovered</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--text-secondary)"><div class="rt-kpi-label">Queued</div><div class="rt-kpi-val" id="lvQueued">0</div><div class="rt-kpi-sub">not started</div></div>
+            <div class="rt-kpi" id="lvRunCard" style="--rt-accent:var(--neon-blue)"><div class="rt-kpi-label">Running</div><div class="rt-kpi-val" id="lvRunning">0</div><div class="rt-kpi-sub">active now</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--neon-green)"><div class="rt-kpi-label">Passed</div><div class="rt-kpi-val" id="lvPassed">0</div><div class="rt-kpi-sub">clean pass</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--neon-red)"><div class="rt-kpi-label">Failed</div><div class="rt-kpi-val" id="lvFailed">0</div><div class="rt-kpi-sub">final fail</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--text-secondary)"><div class="rt-kpi-label">Skipped</div><div class="rt-kpi-val" id="lvSkipped">0</div><div class="rt-kpi-sub" id="lvBlockedSub">0 blocked</div></div>
+            <div class="rt-kpi" style="--rt-accent:#ff9100"><div class="rt-kpi-label">Retrying</div><div class="rt-kpi-val" id="lvRetrying">0</div><div class="rt-kpi-sub">in retry</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--neon-yellow)"><div class="rt-kpi-label">Flaky</div><div class="rt-kpi-val" id="lvFlaky">0</div><div class="rt-kpi-sub">retry pass</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--neon-cyan)"><div class="rt-kpi-label">Completed</div><div class="rt-kpi-val" id="lvCompleted">0</div><div class="rt-kpi-sub">final state</div></div>
+            <div class="rt-kpi" style="--rt-accent:var(--neon-purple)"><div class="rt-kpi-label">Remaining</div><div class="rt-kpi-val" id="lvRemaining">0</div><div class="rt-kpi-sub">total - done</div></div>
+          </div>
+
+          <!-- THIRD: 3 Real-Time Charts -->
+          <div class="grid-4" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
+            <article class="card" style="margin-bottom:0;padding:14px">
+              <div class="card-header" style="font-size:0.78rem">RUNNING / QUEUED / COMPLETED</div>
+              <div style="height:190px;position:relative;margin-top:8px"><canvas id="lvStateChart"></canvas></div>
+            </article>
+            <article class="card" style="margin-bottom:0;padding:14px">
+              <div class="card-header" style="font-size:0.78rem">PASSED VS FAILED</div>
+              <div style="height:190px;position:relative;margin-top:8px"><canvas id="lvPassFailChart"></canvas></div>
+            </article>
+            <article class="card" style="margin-bottom:0;padding:14px">
+              <div class="card-header" style="font-size:0.78rem">SUITE EXECUTION PROGRESS %</div>
+              <div style="height:190px;position:relative;margin-top:8px"><canvas id="lvSuiteChart"></canvas></div>
+            </article>
+          </div>
+
+          <!-- FOURTH: Running Tests + Queued Tests Side-by-Side -->
+          <div class="grid-1-1" style="margin-bottom:16px">
+            <article class="card" style="margin-bottom:0;padding:14px 16px">
+              <div class="card-header text-blue" style="margin-bottom:8px"><i class="fas fa-spinner fa-spin"></i> CURRENTLY RUNNING</div>
+              <div id="lvRunningList" style="max-height:190px;overflow-y:auto"></div>
+            </article>
+            <article class="card" style="margin-bottom:0;padding:14px 16px">
+              <div class="card-header text-secondary" style="margin-bottom:8px"><i class="fas fa-hourglass-start"></i> QUEUED / WAITING</div>
+              <div id="lvQueuedList" style="max-height:190px;overflow-y:auto"></div>
+            </article>
+          </div>
+
+          <!-- FIFTH: Expandable Suite Progress Accordion -->
+          <article class="card" style="padding:14px 18px">
+            <div class="card-header" style="margin-bottom:10px"><i class="fas fa-layer-group text-blue"></i> SUITE LIVE PROGRESS (CLICK TO EXPAND)</div>
+            <div id="lvSuiteAccordion"></div>
+          </article>
+
+          <!-- SIXTH: Live Test Case Monitoring Table -->
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:10px">
+              <span><i class="fas fa-list text-green"></i> LIVE TEST CASE MONITOR <span class="text-secondary" style="font-size:0.74rem;margin-left:6px" id="lvTableCount">0</span></span>
+              <div class="chip-row" id="lvStatusChips">
+                <button class="q-chip active" data-lv-st="">All</button>
+                <button class="q-chip" data-lv-st="running">Running</button>
+                <button class="q-chip" data-lv-st="queued">Queued</button>
+                <button class="q-chip" data-lv-st="retrying">Retrying</button>
+                <button class="q-chip" data-lv-st="failed">Failed</button>
+                <button class="q-chip" data-lv-st="flaky">Flaky</button>
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;align-items:center">
+              <input id="lvSearch" placeholder="Search test case..." style="flex:1;min-width:190px;background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:6px 10px;border-radius:4px;font-family:var(--font-mono);font-size:0.76rem" />
+              <select id="lvSuiteFilter" class="filter-select" style="min-width:130px;padding:5px 26px 5px 8px;font-size:0.76rem"><option value="">All Suites</option></select>
+              <select id="lvBrowserFilter" class="filter-select" style="min-width:120px;padding:5px 26px 5px 8px;font-size:0.76rem"><option value="">All Browsers</option></select>
+              <select id="lvEnvFilter" class="filter-select" style="min-width:120px;padding:5px 26px 5px 8px;font-size:0.76rem"><option value="">All Envs</option></select>
+              <button class="btn-action sm" id="lvSortDurBtn"><i class="fas fa-sort-amount-down"></i> SORT DURATION</button>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="cyber-table" style="font-size:0.84rem">
+                <thead>
+                  <tr><th>Test Case</th><th>Suite</th><th>Browser</th><th>Environment</th><th>Status</th><th>Duration</th><th>Retry</th><th>Last Updated</th></tr>
+                </thead>
+                <tbody id="lvTableBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <!-- SEVENTH: Live Failures + Live Execution Timeline -->
+          <div class="grid-1-1" style="margin-bottom:16px">
+            <article class="card" style="margin-bottom:0">
+              <div class="card-header text-red" style="margin-bottom:10px"><i class="fas fa-exclamation-triangle"></i> LIVE FAILURES &amp; ATTEMPTS</div>
+              <div id="lvFailuresList" style="max-height:360px;overflow-y:auto"></div>
+            </article>
+            <article class="card" style="margin-bottom:0">
+              <div class="card-header" style="justify-content:space-between;margin-bottom:10px;flex-wrap:wrap">
+                <span><i class="fas fa-stream text-yellow"></i> LIVE EXECUTION TIMELINE</span>
+                <select id="lvTimelineFilter" class="filter-select" style="min-width:130px;padding:3px 24px 3px 8px;font-size:0.72rem">
+                  <option value="">All Events</option>
+                  <option value="run_initialized">Run Initialized</option>
+                  <option value="suite_started">Suite Started</option>
+                  <option value="test_started">Test Started</option>
+                  <option value="test_passed">Test Passed</option>
+                  <option value="test_failed">Test Failed</option>
+                  <option value="test_retried">Test Retried</option>
+                  <option value="test_flaky">Test Flaky</option>
+                  <option value="suite_completed">Suite Completed</option>
+                  <option value="run_completed">Run Completed</option>
+                </select>
+              </div>
+              <div class="timeline-list" id="lvTimelineList"></div>
+            </article>
+          </div>
+
+          <!-- EIGHTH: Live Environment × Browser Matrix -->
+          <article class="card">
+            <div class="card-header" style="margin-bottom:10px"><i class="fas fa-server text-blue"></i> LIVE ENVIRONMENT × BROWSER MATRIX (ACTUAL METADATA)</div>
+            <div id="lvEnvBrowserMatrix"></div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 1: DASHBOARD (EXACT OVERVIEW + REAL-TIME KPI ROW) ═══════════════════ -->
+        <section id="view-dashboard" class="view-section active">
+          <!-- 9-Card Real-Time KPI Row (click any card to drill down in OPERATIONS) -->
+          <div class="rt-kpi-grid" id="rtKpiGrid">
+            <div class="rt-kpi" data-jump-status="" style="--rt-accent:var(--text-bright)">
+              <div class="rt-kpi-label">Total</div>
+              <div class="rt-kpi-val" id="dashTotal">0</div>
+              <div class="rt-kpi-sub" id="dashTotalSub">0% done</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="passed" style="--rt-accent:var(--neon-green)">
+              <div class="rt-kpi-label">Passed</div>
+              <div class="rt-kpi-val" id="rtPassed">0</div>
+              <div class="rt-kpi-sub">clean pass</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="failed" style="--rt-accent:var(--neon-red)">
+              <div class="rt-kpi-label">Failed</div>
+              <div class="rt-kpi-val" id="dashFail">0</div>
+              <div class="rt-kpi-sub">failures</div>
+            </div>
+            <div class="rt-kpi" id="rtRunningCard" data-jump-status="running" style="--rt-accent:var(--neon-blue)">
+              <div class="rt-kpi-label">Running</div>
+              <div class="rt-kpi-val" id="rtRunning">0</div>
+              <div class="rt-kpi-sub" id="rtRetryingSub">0 retrying</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="queued" style="--rt-accent:var(--text-secondary)">
+              <div class="rt-kpi-label">Pending</div>
+              <div class="rt-kpi-val" id="rtPending">0</div>
+              <div class="rt-kpi-sub">queued</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="skipped" style="--rt-accent:var(--text-secondary)">
+              <div class="rt-kpi-label">Skipped</div>
+              <div class="rt-kpi-val" id="rtSkipped">0</div>
+              <div class="rt-kpi-sub" id="rtBlockedSub">0 blocked</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="flaky" style="--rt-accent:#ff9100">
+              <div class="rt-kpi-label">Retried</div>
+              <div class="rt-kpi-val" id="rtRetried">0</div>
+              <div class="rt-kpi-sub">retried</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="flaky" style="--rt-accent:var(--neon-yellow)">
+              <div class="rt-kpi-label">Flaky</div>
+              <div class="rt-kpi-val" id="rtFlaky">0</div>
+              <div class="rt-kpi-sub">retry pass</div>
+            </div>
+            <div class="rt-kpi" data-jump-status="" style="--rt-accent:var(--neon-cyan)">
+              <div class="rt-kpi-label">Pass %</div>
+              <div class="rt-kpi-val" id="dashPass">0%</div>
+              <div class="rt-kpi-sub" id="dashDur">0s</div>
+            </div>
+          </div>
+
+          <!-- Live Suite Progress Strip (click any suite to filter whole dashboard) -->
+          <article class="card" style="padding:14px 18px;margin-bottom:20px">
+            <div class="card-header" style="justify-content:space-between">
+              <span><i class="fas fa-satellite-dish text-blue"></i> LIVE SUITE MONITOR</span>
+              <span style="font-size:0.7rem;color:var(--text-secondary)" id="rtSuiteCountLabel">Click a suite to filter</span>
+            </div>
+            <div class="rt-suite-grid" id="rtSuiteGrid"></div>
+          </article>
+
+          <div class="grid-2-1" style="margin-bottom:20px">
+            <article class="card" style="margin-bottom:0">
+              <div class="card-header">EXECUTION HISTORY TREND</div>
+              <div style="height:290px;margin-top:12px"><canvas id="trendChart"></canvas></div>
+            </article>
+            <article class="card" style="margin-bottom:0;display:flex;align-items:center;justify-content:center">
+              <div style="width:100%;height:260px;position:relative"><canvas id="statusDoughnut"></canvas></div>
+            </article>
+          </div>
+
+          <!-- PERFORMANCE ANALYTICS -->
+          <article class="card">
+            <div class="card-header"><i class="fas fa-tachometer-alt text-green"></i> PERFORMANCE ANALYTICS</div>
+            <div class="grid-1-2" style="margin-top:15px">
+              <div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">SLOWEST TESTS (TOP 5)</div>
+                <div id="slowTestsList"></div>
+              </div>
+              <div style="height:270px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">DURATION DISTRIBUTION</div>
+                <canvas id="durationHistChart"></canvas>
+              </div>
+            </div>
+          </article>
+
+          <!-- SUITES & GROUPS -->
+          <article class="card">
+            <div class="card-header"><i class="fas fa-layer-group text-blue"></i> SUITES &amp; GROUPS</div>
+            <div class="grid-1-1" style="margin-top:15px">
+              <div style="display:flex;flex-direction:column;height:270px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px;font-weight:700;font-family:var(--font-mono)">SUITE BREAKDOWN</div>
+                <div style="position:relative;flex:1;min-height:0"><canvas id="suiteChart"></canvas></div>
+              </div>
+              <div style="display:flex;flex-direction:column;height:270px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:8px;font-weight:700;font-family:var(--font-mono)">GROUP BREAKDOWN</div>
+                <div style="position:relative;flex:1;min-height:0"><canvas id="groupChart"></canvas></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- ENTERPRISE INTELLIGENCE -->
+          <article class="card">
+            <div class="card-header">
+              <i class="fas fa-brain text-purple"></i> ENTERPRISE INTELLIGENCE
+              <span style="font-size:0.72rem;color:var(--text-secondary);margin-left:8px">(Last <span id="biRunCount">0</span> Runs)</span>
+            </div>
+            <div class="grid-2-1" style="margin-top:15px">
+              <div style="height:270px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">SUITE PERFORMANCE HISTORY</div>
+                <canvas id="suiteTrendChart"></canvas>
+              </div>
+              <div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">BOTTLENECK DETECTOR</div>
+                <div style="max-height:255px;overflow-y:auto">
+                  <table class="cyber-table" style="font-size:0.82rem">
+                    <thead><tr><th>Suite</th><th>Avg Time</th><th>Impact</th></tr></thead>
+                    <tbody id="bottleneckTableBody"></tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            <div style="margin-top:22px">
+              <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">TEST STABILITY INDEX</div>
+              <div id="stabilityGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px"></div>
+            </div>
+
+            <div class="grid-1-1" style="margin-top:22px">
+              <div style="height:240px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">EFFICIENCY TREND</div>
+                <canvas id="efficiencyChart"></canvas>
+              </div>
+              <div style="height:240px">
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">HOURLY FAILURE HEATMAP</div>
+                <canvas id="hourlyHeatmap"></canvas>
+              </div>
+            </div>
+          </article>
+
+          <!-- CODE INTELLIGENCE & COVERAGE -->
+          <article class="card">
+            <div class="card-header"><i class="fas fa-code text-yellow"></i> CODE INTELLIGENCE &amp; COVERAGE</div>
+            <div class="grid-1-2" style="margin-top:15px">
+              <div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">CODE METRICS</div>
+                <div id="codeMetrics" style="display:grid;gap:10px"></div>
+              </div>
+              <div>
+                <div style="font-size:0.8rem;color:var(--text-secondary);margin-bottom:10px;font-weight:700;font-family:var(--font-mono)">PAGE OBJECT COVERAGE</div>
+                <div id="pageCoverage" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:10px"></div>
+              </div>
+            </div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 2: SMART REPORT ═══════════════════ -->
+        <section id="view-smart-report" class="view-section">
+          <article class="card" style="border-color:var(--neon-purple);background:rgba(189,0,255,0.05)">
+            <div class="card-header text-purple"><i class="fas fa-microchip"></i> AI-POWERED FAILURE INSIGHTS (DATA-DRIVEN)</div>
+            <div id="aiInsightsBody" style="padding:12px 4px 2px;font-size:0.95rem;line-height:1.65"></div>
+          </article>
+
+          <div class="sr-header">
+            <div style="display:flex;align-items:center;gap:14px">
+              <div class="grade-badge" id="srGrade">—</div>
+              <div>
+                <div style="font-size:1.5rem;font-weight:700;color:var(--text-bright)">Smart Report Pro</div>
+                <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--text-secondary);letter-spacing:1.5px">INTELLIGENT TEST ANALYSIS</div>
+              </div>
+            </div>
+            <span class="source-tag playwright" id="srTimestamp">—</span>
+          </div>
+
+          <div class="sr-kpi-layout" style="grid-template-columns:200px repeat(3,minmax(0,1fr))">
+            <div class="kpi-card ring-card">
+              <svg width="128" height="128" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="48" stroke="rgba(255,255,255,0.08)" stroke-width="11" fill="none"></circle>
+                <circle id="srRing" cx="60" cy="60" r="48" stroke="var(--neon-green)" stroke-width="11" fill="none"
+                  stroke-linecap="round" stroke-dasharray="301.59" stroke-dashoffset="301.59" transform="rotate(-90 60 60)"></circle>
+                <text id="srRingText" x="60" y="66" text-anchor="middle" fill="var(--text-bright)" font-family="Share Tech Mono" font-size="22" font-weight="700">0%</text>
+              </svg>
+              <div class="kpi-label text-green" style="margin-top:8px">PASS RATE</div>
+            </div>
+            <div class="kpi-card"><div class="kpi-val text-green" id="srPassed">0</div><div class="kpi-label">PASSED</div></div>
+            <div class="kpi-card"><div class="kpi-val text-red" id="srFailed">0</div><div class="kpi-label">FAILED</div></div>
+            <div class="kpi-card"><div class="kpi-val text-yellow" id="srSkipped">0</div><div class="kpi-label">SKIPPED</div></div>
+            <div class="kpi-card"><div class="kpi-val text-yellow" id="srFlaky">0</div><div class="kpi-label">FLAKY</div></div>
+            <div class="kpi-card"><div class="kpi-val text-blue" id="srSlow">0</div><div class="kpi-label">SLOW (&gt;30S)</div></div>
+            <div class="kpi-card"><div class="kpi-val text-blue" id="srDur">0s</div><div class="kpi-label">DURATION</div></div>
+          </div>
+
+          <div class="grid-2-1" style="margin-bottom:20px">
+            <article class="card" style="margin-bottom:0">
+              <div class="card-header"><i class="fas fa-chart-bar text-blue"></i> EXECUTION TRENDS <span style="margin-left:auto;font-size:0.7rem;color:var(--text-secondary)">LAST 10 RUNS</span></div>
+              <div style="height:240px;margin-top:12px"><canvas id="srTrendBar"></canvas></div>
+            </article>
+            <article class="card" style="margin-bottom:0">
+              <div class="card-header">DURATION (MS)</div>
+              <div style="height:240px;margin-top:12px"><canvas id="srDurLine"></canvas></div>
+            </article>
+          </div>
+
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;flex-wrap:wrap">
+              <span><i class="fas fa-list-check text-green"></i> SMART TEST BREAKDOWN</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input id="srSearch" class="jenkins-input" style="margin:0;width:220px;padding:6px 10px" placeholder="Filter tests..." />
+                <select id="srStatusFilter" class="filter-select" style="min-width:130px;padding:5px 28px 5px 8px">
+                  <option value="">All Status</option>
+                  <option value="failed">Failed</option>
+                  <option value="flaky">Flaky</option>
+                  <option value="running">Running</option>
+                  <option value="passed">Passed</option>
+                  <option value="skipped">Skipped</option>
+                </select>
+              </div>
+            </div>
+            <div id="srTestList" style="margin-top:14px"></div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 3: BLACK BOX (FAILURE ANALYSIS) ═══════════════════ -->
+        <section id="view-blackbox" class="view-section">
+          <article class="card">
+            <div class="card-header"><span class="text-red">DETECTED ANOMALIES</span> // FAILURE ANALYSIS</div>
+            <div id="failureList" style="margin-top:18px"></div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 4: OPERATIONS (ENHANCED LIVE REGISTRY) ═══════════════════ -->
+        <section id="view-operations" class="view-section">
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+              <span><i class="fas fa-cogs text-blue"></i> TEST EXECUTION REGISTRY <span class="text-secondary" style="font-size:0.74rem;margin-left:8px" id="opsCountLabel">0 shown</span></span>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <select id="opsBrowserFilter" class="filter-select" style="min-width:118px;padding:6px 26px 6px 8px">
+                  <option value="">All Browsers</option>
+                </select>
+                <select id="opsStatusFilter" class="filter-select" style="min-width:118px;padding:6px 26px 6px 8px">
+                  <option value="">All Status</option>
+                  <option value="running">Running</option>
+                  <option value="retrying">Retrying</option>
+                  <option value="queued">Queued</option>
+                  <option value="passed">Pass</option>
+                  <option value="flaky">Flaky</option>
+                  <option value="failed">Fail</option>
+                  <option value="skipped">Skip</option>
+                  <option value="blocked">Blocked</option>
+                </select>
+                <input type="text" id="opsFileFilter" placeholder="FILE..."
+                  style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:7px 10px;border-radius:4px;font-family:var(--font-mono);font-size:0.76rem;width:140px" />
+                <div style="position:relative">
+                  <i class="fas fa-search" style="position:absolute;left:10px;top:10px;color:var(--text-secondary);font-size:0.8rem"></i>
+                  <input type="text" id="testSearch" placeholder="SEARCH TESTS..."
+                    style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:7px 10px 7px 30px;border-radius:4px;font-family:var(--font-mono);font-size:0.76rem;width:210px" />
+                </div>
+                <button class="btn-action sm" id="opsResetBtn">RESET</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="cyber-table">
+                <thead>
+                  <tr><th>STATUS</th><th>SUITE</th><th>TEST CASE</th><th>BROWSER</th><th>RETRY</th><th>START</th><th>DURATION</th><th>ERROR</th><th>CONTROLS</th></tr>
+                </thead>
+                <tbody id="opsTable"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 5: INSIGHTS (SUMMARY + ENV & BROWSER MATRIX) ═══════════════════ -->
+        <section id="view-terminal" class="view-section">
+          <div class="card-header" style="margin-bottom:15px"><i class="fas fa-chart-line text-blue"></i> TEST EXECUTION SUMMARY</div>
+          <div id="summaryKPIs" class="grid-4"></div>
+          <article class="card">
+            <div class="card-header"><i class="fas fa-tasks text-yellow"></i> PROGRESS</div>
+            <div id="progressSection" style="padding:14px 4px"></div>
+          </article>
+          <article class="card">
+            <div class="card-header"><i class="fas fa-tachometer-alt text-green"></i> PERFORMANCE</div>
+            <div id="performanceMetrics" style="padding:14px 4px"></div>
+          </article>
+          <article class="card">
+            <div class="card-header"><i class="fas fa-server text-blue"></i> ENVIRONMENTS &amp; BROWSERS MATRIX</div>
+            <div id="envBrowserMatrix" style="margin-top:14px"></div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 6: LIVE LOGS + AUDIT CSV ═══════════════════ -->
+        <section id="view-logs" class="view-section">
+          <article class="card" style="height:calc(100vh - 190px);display:flex;flex-direction:column;padding:0;overflow:hidden;margin-bottom:16px">
+            <div class="card-header" style="justify-content:space-between;padding:14px 20px;border-bottom:1px solid var(--border-medium);background:rgba(252,238,10,0.05);flex-wrap:wrap">
+              <span><i class="fas fa-terminal text-yellow"></i> LIVE AUTOMATION LOGS</span>
+              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <select id="logSourceSelect" class="filter-select" style="min-width:150px;padding:4px 26px 4px 8px;font-size:0.78rem">
+                  <option value="sse">Live SSE + Events</option>
+                  <option value="file">automation.log</option>
+                  <option value="campaigns">CampaignLaunches.csv</option>
+                  <option value="templates">TemplateCreations.csv</option>
+                </select>
+                <label style="font-size:0.75rem;color:var(--text-secondary);display:flex;align-items:center;gap:5px;cursor:pointer">
+                  <input type="checkbox" id="autoRefresh" checked /> Auto-refresh
+                </label>
+                <button class="btn-action sm blue" id="btnRefreshLogs"><i class="fas fa-sync"></i> REFRESH</button>
+                <button class="btn-action sm red" id="btnClearLogs"><i class="fas fa-trash"></i> CLEAR</button>
+              </div>
+            </div>
+            <div id="logDisplay" style="flex:1;overflow-y:auto;background:#050505;color:#d6e1d6;padding:16px 20px;font-family:var(--font-terminal);font-size:0.82rem;line-height:1.55"></div>
+            <div style="padding:8px 20px;background:var(--bg-tertiary);border-top:1px solid var(--border-medium);display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.68rem;color:var(--text-secondary)">
+              <div>STATUS: <span class="text-green">LINKED</span> // SOURCE: <span id="logSourceLabel">automation.log + SSE</span></div>
+              <div>LAST UPDATE: <span id="lastLogUpdate">--:--:--</span></div>
+            </div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 7: ARCHIVES (+ RUN COMPARISON) ═══════════════════ -->
+        <section id="view-archives" class="view-section">
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+              <span><i class="fas fa-scale-balanced text-blue"></i> COMPARE TWO EXECUTIONS</span>
+              <button class="btn-action sm blue" id="btnImportSelenium"><i class="fas fa-file-import"></i> IMPORT SELENIUM HISTORY</button>
+            </div>
+            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+              <select id="cmpBase" class="filter-select" style="min-width:250px"></select>
+              <span class="text-secondary" style="font-family:var(--font-mono)">VS</span>
+              <select id="cmpTarget" class="filter-select" style="min-width:250px"></select>
+              <button class="btn-action sm" id="btnCompare">COMPARE</button>
+            </div>
+            <div id="compareResult" style="margin-top:14px"></div>
+          </article>
+
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;flex-wrap:wrap;margin-bottom:12px">
+              <span>ARCHIVED REPORTS <span class="text-secondary" style="font-size:0.74rem;margin-left:8px" id="archiveCountLabel">0 runs</span></span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <input id="archRunFilter" placeholder="Run ID..." style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:5px 8px;border-radius:4px;font-family:var(--font-mono);font-size:0.74rem;width:130px" />
+                <input id="archBuildFilter" placeholder="Build #..." style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:5px 8px;border-radius:4px;font-family:var(--font-mono);font-size:0.74rem;width:100px" />
+                <select id="archBrowserFilter" class="filter-select" style="min-width:118px;padding:4px 26px 4px 8px;font-size:0.76rem">
+                  <option value="">All Browsers</option>
+                  <option value="chrome">chrome</option>
+                  <option value="firefox">firefox</option>
+                  <option value="edge">edge</option>
+                </select>
+                <select id="archSourceFilter" class="filter-select" style="min-width:118px;padding:4px 26px 4px 8px;font-size:0.76rem">
+                  <option value="">All Sources</option>
+                  <option value="playwright">Playwright</option>
+                  <option value="selenium">Selenium</option>
+                </select>
+                <input id="archFromFilter" type="date" style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:4px 8px;border-radius:4px;font-family:var(--font-mono);font-size:0.74rem" />
+                <input id="archToFilter" type="date" style="background:var(--bg-primary);border:1px solid var(--border-medium);color:var(--text-primary);padding:4px 8px;border-radius:4px;font-family:var(--font-mono);font-size:0.74rem" />
+                <button class="btn-action sm" id="archResetBtn">RESET</button>
+              </div>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="cyber-table">
+                <thead>
+                  <tr><th>REPORT ID</th><th>SOURCE</th><th>ENV</th><th>DATE</th><th>PASS %</th><th>STATUS</th><th>ACTION</th></tr>
+                </thead>
+                <tbody id="archiveTable"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+
+        <!-- ═══════════════════ VIEW 8: JENKINS ═══════════════════ -->
+        <section id="view-jenkins" class="view-section">
+          <article class="card">
+            <div class="card-header" style="justify-content:space-between;margin-bottom:12px;flex-wrap:wrap">
+              <span><i class="fab fa-jenkins"></i> JENKINS JOBS</span>
+              <button class="btn-action sm" id="btnOpenBuildFromTab"><i class="fas fa-plus"></i> ADD JOB</button>
+            </div>
+            <div style="overflow-x:auto">
+              <table class="cyber-table">
+                <thead>
+                  <tr><th>S</th><th>W</th><th>Name</th><th>Last Success</th><th>Last Failure</th><th>Duration</th><th>Action</th></tr>
+                </thead>
+                <tbody id="jenkinsJobsBody"></tbody>
+              </table>
+            </div>
+          </article>
+        </section>
+      </main>
+    </div>
+
+    <!-- SPLIT DEBUG CONSOLE MODAL (Exact Match to Original) -->
+    <div class="modal-overlay" id="debugModal">
+      <div class="modal">
+        <div class="modal-header">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:1.15rem;color:var(--text-bright)" id="modalTitle">DEBUG CONSOLE</div>
+            <div style="font-family:var(--font-mono);font-size:0.74rem;color:var(--text-secondary)" id="modalSubtitle"></div>
+          </div>
+          <button class="btn-action sm" id="modalCloseBtn">CLOSE [ESC]</button>
+        </div>
+        <div class="modal-body">
+          <div class="debug-logs" id="modalLogs"></div>
+          <div class="debug-media" id="modalMedia"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- JENKINS BUILD TRIGGER MODAL -->
+    <div class="modal-overlay" id="buildModal">
+      <div class="modal">
+        <div class="modal-header">
+          <div style="font-family:var(--font-mono);font-size:1.1rem;color:var(--text-bright)">
+            <i class="fab fa-jenkins text-green"></i> JENKINS BUILD TRIGGER
+          </div>
+          <button class="btn-action sm" id="buildModalClose">CLOSE [ESC]</button>
+        </div>
+        <div class="modal-body">
+          <label class="jenkins-label">Jenkins URL</label>
+          <input type="text" id="jenkinsUrl" class="jenkins-input" placeholder="http://localhost:8080" />
+          <label class="jenkins-label">Job Name</label>
+          <input type="text" id="jenkinsJob" class="jenkins-input" placeholder="Chat360-Playwright-Regression" />
+          <label class="jenkins-label">Environment</label>
+          <select id="jenkinsEnv" class="jenkins-input">
+            <option value="production">production</option>
+            <option value="staging">staging</option>
+          </select>
+          <label class="jenkins-label">Suite / Profile</label>
+          <select id="jenkinsSuite" class="jenkins-input">
+            <option value="@regression">@regression</option>
+            <option value="@smoke">@smoke</option>
+            <option value="@login">@login</option>
+            <option value="@campaign">@campaign</option>
+            <option value="@templates">@templates</option>
+          </select>
+          <div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-secondary);margin-bottom:14px">
+            Note: Remote Jenkins trigger saves job parameters locally (secrets are never stored in the repo). Open your Jenkins job URL to authorize and start the build.
+          </div>
+          <div style="display:flex;gap:10px;justify-content:flex-end">
+            <button class="btn-action sm blue" id="btnSaveJenkinsJob">SAVE JOB</button>
+            <button class="btn-action sm" id="btnLaunchJenkinsJob"><i class="fas fa-external-link-alt"></i> OPEN IN JENKINS</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERSISTENT BOTTOM DEBUG CONSOLE DRAWER (Exact Match) -->
+    <div class="debug-console collapsed" id="debugConsoleDrawer">
+      <div class="debug-console-header" id="debugConsoleToggle">
+        <div class="debug-console-title">
+          <i class="fas fa-terminal"></i> DEBUG CONSOLE
+          <span class="badge" id="consoleCountBadge">0</span>
+        </div>
+        <div class="debug-console-controls">
+          <button class="debug-console-btn" id="drawerClearBtn">Clear</button>
+          <button class="debug-console-btn" id="drawerExpandBtn">&#9650; Expand</button>
+          <button class="debug-console-btn" id="drawerCloseBtn">&#10005; Close</button>
+        </div>
+      </div>
+      <div class="debug-console-body" id="debugConsoleBody"></div>
+    </div>
+
+    <script>
+      (() => {
+        'use strict';
+
+        // ── Core State ──────────────────────────────────────────────────────────
+        let liveState = null;       // live run from SSE / /api/state
+        let viewedRun = null;       // selected historical run from ARCHIVES or Execution Time dropdown
+        let historyRuns = [];       // all persisted runs (Playwright + Selenium)
+        let codeIntel = null;       // dynamic repo metrics from /api/code-intel
+        let fileLogs = [];          // sanitized tail of logs/automation.log
+        let auditData = null;       // CampaignLaunches.csv & TemplateCreations.csv
+        let drawerLogs = [];        // live SSE event feed for bottom Debug Console
+        let activeView = 'dashboard';
+        let charts = {};
+        let sse = null;
+        let renderQueued = false;
+
+        const $ = (id) => document.getElementById(id);
+        const esc = (v) => String(v ?? '')
+          .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+        function toast(msg, type = 'success') {
+          const el = document.createElement('div');
+          el.className = `toast ${type}`;
+          el.textContent = msg;
+          $('toastContainer').appendChild(el);
+          setTimeout(() => el.remove(), 3400);
+        }
+
+        function pushDrawer(level, msg) {
+          drawerLogs.push({ ts: new Date().toLocaleTimeString(), level, msg: String(msg) });
+          if (drawerLogs.length > 200) drawerLogs.shift();
+          $('consoleCountBadge').textContent = drawerLogs.length;
+          if ($('debugConsoleDrawer').classList.contains('expanded')) renderDrawer();
+        }
+
+        function renderDrawer() {
+          $('debugConsoleBody').innerHTML = drawerLogs.slice(-100).reverse().map((l) => `
+            <div class="debug-log-entry">
+              <span class="debug-log-time">${esc(l.ts)}</span>
+              <span class="debug-log-msg ${esc(l.level)}">${esc(l.msg)}</span>
+            </div>
+          `).join('');
+        }
+
+        function fmtDur(ms) {
+          const n = Math.max(0, Number(ms) || 0);
+          if (n < 1000) return `${Math.round(n)}ms`;
+          if (n < 60_000) return `${(n / 1000).toFixed(2)}s`;
+          const m = Math.floor(n / 60_000);
+          const s = Math.round((n % 60_000) / 1000);
+          return `${m}m ${s}s`;
+        }
+
+        function fmtClock(ts) {
+          if (!ts) return '—';
+          return new Date(ts).toLocaleTimeString();
+        }
+
+        function statusIcon(status) {
+          const s = String(status || 'queued').toLowerCase();
+          if (s === 'passed') return '<i class="fas fa-check-circle"></i> PASS';
+          if (s === 'failed' || s === 'interrupted') return '<i class="fas fa-times-circle"></i> FAIL';
+          if (s === 'running') return '<i class="fas fa-spinner fa-spin"></i> RUNNING';
+          if (s === 'retrying') return '<i class="fas fa-rotate-right fa-spin"></i> RETRYING';
+          if (s === 'flaky') return '<i class="fas fa-exclamation-triangle"></i> FLAKY';
+          if (s === 'blocked') return '<i class="fas fa-lock"></i> BLOCKED';
+          if (s === 'skipped') return '<i class="fas fa-forward"></i> SKIP';
+          return '<i class="fas fa-hourglass-start"></i> QUEUED';
+        }
+
+        function getActiveRun() {
+          return viewedRun || liveState;
+        }
+
+        function getFilteredHistory() {
+          const env = $('envFilter').value;
+          const suite = $('suiteFilter').value;
+          return historyRuns.filter((r) => {
+            if (env !== 'all' && String(r.environment || '').toLowerCase() !== env) return false;
+            if (suite !== 'all') {
+              const hasSuite = (r.suites || []).some((s) => s.toLowerCase() === suite.toLowerCase()) ||
+                String(r.suiteLabel || '').toLowerCase().includes(suite.toLowerCase());
+              if (!hasSuite) return false;
+            }
+            return true;
+          });
+        }
+
+        function getActiveTests() {
+          const run = getActiveRun();
+          const suite = $('suiteFilter').value;
+          const tests = run?.tests || [];
+          if (suite === 'all') return tests;
+          return tests.filter((t) => String(t.suite || '').toLowerCase() === suite.toLowerCase());
+        }
+
+        // ── Theme & Clock ───────────────────────────────────────────────────────
+        function setTheme(theme) {
+          document.body.setAttribute('data-theme', theme);
+          localStorage.setItem('chat360_theme', theme);
+          document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+            b.classList.toggle('active', b.dataset.themeBtn === theme);
+          });
+          renderAllCharts();
+        }
+        setTheme(localStorage.getItem('chat360_theme') || 'default');
+        document.querySelectorAll('[data-theme-btn]').forEach((b) => {
+          b.addEventListener('click', () => setTheme(b.dataset.themeBtn));
+        });
+        setInterval(() => { $('clock').textContent = new Date().toLocaleTimeString(); }, 1000);
+        $('clock').textContent = new Date().toLocaleTimeString();
+
+        // ── Navigation ──────────────────────────────────────────────────────────
+        const VIEW_TITLES = {
+          live: 'LIVE EXECUTION',
+          dashboard: 'TEST DASHBOARD',
+          'smart-report': 'SMART REPORT',
+          blackbox: 'FAILURE ANALYSIS',
+          operations: 'REGISTRY',
+          terminal: 'INSIGHTS',
+          logs: 'LIVE LOGS',
+          archives: 'ARCHIVES',
+          jenkins: 'JENKINS',
+        };
+        let lvStatusFilter = '';
+        let lvSortByDur = false;
+        let openSuites = new Set();
+        let sseLost = false;
+
+        function setModeButtons(isLive) {
+          $('modeLiveBtn').classList.toggle('active', isLive);
+          $('modeHistBtn').classList.toggle('active', !isLive);
+        }
+
+        function showView(view) {
+          activeView = view;
+          setModeButtons(view === 'live');
+          document.querySelectorAll('#navMenu .nav-item').forEach((n) => n.classList.toggle('active', n.dataset.view === view));
+          document.querySelectorAll('.view-section').forEach((s) => s.classList.toggle('active', s.id === `view-${view}`));
+          $('pageTitle').textContent = VIEW_TITLES[view] || view.toUpperCase();
+          // Hide compact global strip inside LIVE EXECUTION to avoid repeating its full header
+          if ($('rtStrip')) $('rtStrip').style.display = view === 'live' ? 'none' : '';
+          if (view === 'live') { renderLiveExecution(); renderLiveCharts(); }
+          if (view === 'dashboard' || view === 'smart-report') renderAllCharts();
+          if (view === 'logs') refreshLogs();
+          if (view === 'archives') renderArchives();
+          if (view === 'jenkins') renderJenkinsJobs();
+        }
+        document.querySelectorAll('#navMenu .nav-item').forEach((el) => {
+          el.addEventListener('click', () => showView(el.dataset.view));
+        });
+
+        // ── Data Fetching & Live SSE ────────────────────────────────────────────
+        async function loadInitial() {
+          try {
+            const [stRes, histRes, codeRes] = await Promise.all([
+              fetch('/api/state', { cache: 'no-store' }),
+              fetch('/api/history', { cache: 'no-store' }),
+              fetch('/api/code-intel', { cache: 'no-store' }),
+            ]);
+            if (stRes.ok) { const d = await stRes.json(); if (d.state) liveState = d.state; }
+            if (histRes.ok) { const d = await histRes.json(); historyRuns = d.runs || []; }
+            if (codeRes.ok) { codeIntel = await codeRes.json(); }
+            syncDropdowns();
+            scheduleRender();
+          } catch (e) {
+            pushDrawer('error', 'Failed to load initial dashboard data: ' + e.message);
+          }
+        }
+
+        async function refreshLogs() {
+          const src = $('logSourceSelect').value;
+          $('logSourceLabel').textContent = src === 'sse' ? 'SSE + Live Events' : src === 'file' ? 'automation.log' : src === 'campaigns' ? 'CampaignLaunches.csv' : 'TemplateCreations.csv';
+          try {
+            if (src === 'file') {
+              const r = await fetch('/api/logs?limit=400', { cache: 'no-store' });
+              const d = await r.json();
+              fileLogs = d.lines || [];
+            } else if (src === 'campaigns' || src === 'templates') {
+              const r = await fetch('/api/audit-logs', { cache: 'no-store' });
+              auditData = await r.json();
+            }
+          } catch (e) {
+            pushDrawer('error', 'Log fetch error: ' + e.message);
+          }
+          renderLogsView();
+          $('lastLogUpdate').textContent = new Date().toLocaleTimeString();
+        }
+
+        function connectSSE() {
+          if (sse) { try { sse.close(); } catch (_) {} }
+          sse = new EventSource('/api/stream');
+          sse.onopen = () => {
+            sseLost = false;
+            $('rtConnChip').className = 'rt-chip live';
+            $('rtConnDot').className = 'live-dot';
+            $('rtConnText').textContent = 'LIVE SSE';
+            $('lvConnBadge').className = 'rt-chip live';
+            $('lvConnDot').className = 'live-dot';
+            $('lvConnLabel').textContent = 'CONNECTED';
+            pushDrawer('info', 'Connected to real-time SSE stream (/api/stream)');
+            if (activeView === 'live') renderLiveExecution();
+          };
+          sse.onerror = () => {
+            sseLost = true;
+            $('rtConnChip').className = 'rt-chip warn';
+            $('rtConnDot').className = 'live-dot warn';
+            $('rtConnText').textContent = 'RECONNECTING';
+            $('lvConnBadge').className = 'rt-chip failed';
+            $('lvConnDot').className = 'live-dot off';
+            $('lvConnLabel').textContent = 'CONNECTION LOST';
+            if (activeView === 'live') renderLiveExecution();
+          };
+          sse.addEventListener('state', (e) => {
+            const d = JSON.parse(e.data || '{}');
+            if (d.state) { liveState = d.state; syncDropdowns(); scheduleRender(); }
+          });
+          sse.addEventListener('run:begin', (e) => {
+            const d = JSON.parse(e.data || '{}');
+            liveState = d.state;
+            viewedRun = null;
+            $('timeFilter').value = 'latest';
+            pushDrawer('info', `Run started: ${liveState.runId} (${liveState.environment})`);
+            toast(`Run started: ${liveState.runId}`, 'info');
+            syncDropdowns();
+            scheduleRender();
+          });
+          sse.addEventListener('run:end', (e) => {
+            const d = JSON.parse(e.data || '{}');
+            liveState = d.state;
+            pushDrawer(liveState.status === 'passed' ? 'log' : 'error', `Run finished (${liveState.status}): ${liveState.runId}`);
+            toast(`Run finished (${liveState.status})`, liveState.status === 'passed' ? 'success' : 'error');
+            fetch('/api/history', { cache: 'no-store' }).then((r) => r.json()).then((h) => {
+              historyRuns = h.runs || [];
+              syncDropdowns();
+              scheduleRender();
+            });
+          });
+          const handleTest = (e) => {
+            const p = JSON.parse(e.data || '{}');
+            if (!liveState) return;
+            if (p.test) {
+              if (!Array.isArray(liveState.tests)) liveState.tests = [];
+              const idx = liveState.tests.findIndex((t) => t.id === p.test.id);
+              if (idx >= 0) liveState.tests[idx] = p.test;
+              else liveState.tests.push(p.test);
+            }
+            if (Array.isArray(p.statuses) && Array.isArray(liveState.tests)) {
+              const map = new Map(p.statuses.map(([id, st, r]) => [id, { st, r }]));
+              for (const t of liveState.tests) {
+                const ref = map.get(t.id);
+                if (ref && t.status !== ref.st) {
+                  t.status = ref.st;
+                  t.maxRetrySeen = Math.max(t.maxRetrySeen || 0, ref.r || 0);
+                }
+              }
+            }
+            if (p.summary) liveState.summary = p.summary;
+            if (p.suites) liveState.suites = p.suites;
+            if (p.environments) liveState.environments = p.environments;
+            if (p.browsersSummary) liveState.browsersSummary = p.browsersSummary;
+            if (p.duration !== undefined) liveState.duration = p.duration;
+            if (Array.isArray(p.envBrowserMatrix)) liveState.envBrowserMatrix = p.envBrowserMatrix;
+            if (Array.isArray(p.timelineItems) && p.timelineItems.length) {
+              if (!Array.isArray(liveState.timeline)) liveState.timeline = [];
+              const seen = new Set(liveState.timeline.map((x) => x.seq));
+              for (const item of p.timelineItems) { if (!seen.has(item.seq)) liveState.timeline.unshift(item); }
+              liveState.timeline.sort((a, b) => (b.seq || 0) - (a.seq || 0));
+              if (liveState.timeline.length > 300) liveState.timeline.length = 300;
+            }
+            if (p.log) {
+              liveState.logs = [...(liveState.logs || []), p.log].slice(-500);
+              pushDrawer(p.log.level === 'error' ? 'error' : p.log.level === 'warn' ? 'warn' : 'log', p.log.message);
+            }
+            scheduleRender();
+          };
+          sse.addEventListener('test:begin', handleTest);
+          sse.addEventListener('test:end', handleTest);
+          sse.addEventListener('test:step', (e) => {
+            const p = JSON.parse(e.data || '{}');
+            if (!liveState || !Array.isArray(liveState.tests)) return;
+            const found = liveState.tests.find((t) => t.id === p.testId);
+            if (found) {
+              found.currentStep = p.currentStep || '';
+              found.lastUpdated = p.lastUpdated || Date.now();
+              if (activeView === 'live') renderLiveRunningQueued(liveState.tests);
+            }
+          });
+          sse.addEventListener('log', (e) => {
+            const p = JSON.parse(e.data || '{}');
+            if (!liveState || !p.log) return;
+            liveState.logs = [...(liveState.logs || []), p.log].slice(-500);
+            if (activeView === 'logs' && $('logSourceSelect').value === 'sse' && $('autoRefresh').checked) renderLogsView();
+          });
+          sse.addEventListener('history:updated', () => loadInitial());
+        }
+
+        function syncDropdowns() {
+          const suiteSet = new Set();
+          for (const r of historyRuns) (r.suites || []).forEach((s) => suiteSet.add(s));
+          for (const t of (getActiveRun()?.tests || [])) if (t.suite) suiteSet.add(t.suite);
+
+          const curSuite = $('suiteFilter').value;
+          $('suiteFilter').innerHTML = '<option value="all">All Suites</option>' +
+            [...suiteSet].sort().map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+          if ([...suiteSet].includes(curSuite)) $('suiteFilter').value = curSuite;
+
+          const curTime = $('timeFilter').value;
+          $('timeFilter').innerHTML = '<option value="latest">Latest Run</option>' +
+            historyRuns.slice(0, 40).map((r) => `<option value="${esc(r.runId)}">[${r.source}] ${new Date(r.startTime).toLocaleDateString()} ${new Date(r.startTime).toLocaleTimeString()} (${r.passPercentage}%)</option>`).join('');
+          if (curTime && curTime !== 'latest') $('timeFilter').value = curTime;
+        }
+
+        function scheduleRender() {
+          if (renderQueued) return;
+          renderQueued = true;
+          requestAnimationFrame(() => { renderQueued = false; renderAll(); });
+        }
+
+        function renderAll() {
+          const run = getActiveRun();
+          const banner = $('liveBanner');
+          if (viewedRun) {
+            banner.className = 'live-banner show archive';
+            $('liveBannerText').textContent = `VIEWING ARCHIVED RUN: ${viewedRun.runId} (${viewedRun.source} | ${viewedRun.environment} | ${new Date(viewedRun.startTime).toLocaleString()})`;
+            $('btnReturnLatest').style.display = 'inline-flex';
+          } else if (run && run.status === 'running') {
+            banner.className = 'live-banner show running';
+            const sum = run.summary || {};
+            $('liveBannerText').textContent = `LIVE EXECUTION: ${run.runId} | ${run.environment.toUpperCase()} | ${sum.completed || 0}/${sum.total || 0} completed (${sum.running || 0} running, ${sum.retrying || 0} retrying) — ${sum.progressPercentage || 0}%`;
+            $('btnReturnLatest').style.display = 'none';
+          } else {
+            banner.className = 'live-banner';
+          }
+
+          renderDashboard(run);
+          renderSmartReport(run);
+          renderBlackBox();
+          renderOperations();
+          renderInsights(run);
+          renderLiveBadge();
+          if (activeView === 'live') { renderLiveExecution(); renderLiveCharts(); }
+          if (activeView === 'logs') renderLogsView();
+          if (activeView === 'archives') renderArchives();
+          renderAllCharts();
+        }
+
+        // ── VIEW 0: DEDICATED LIVE EXECUTION MONITOR (always reads liveState only) ──
+        function renderLiveBadge() {
+          const st = String(liveState?.status || 'idle').toLowerCase();
+          const b = $('navBadgeLive');
+          if (st === 'running' || st === 'starting') { b.textContent = 'LIVE'; b.className = 'nav-badge danger'; }
+          else if (st === 'failed') { b.textContent = 'FAIL'; b.className = 'nav-badge danger'; }
+          else if (st === 'passed') { b.textContent = 'DONE'; b.className = 'nav-badge live'; }
+          else { b.textContent = 'IDLE'; b.className = 'nav-badge'; }
+        }
+
+        function renderLiveRunningQueued(tests) {
+          const running = tests.filter((t) => t.status === 'running' || t.status === 'retrying');
+          const queued = tests.filter((t) => t.status === 'queued' || t.status === 'pending');
+          $('lvRunningList').innerHTML = running.length ? running.map((t) => `
+            <div class="slow-row" style="cursor:pointer;font-family:var(--font-mono);font-size:0.78rem" data-lv-open="${esc(t.id)}">
+              <div style="min-width:0;flex:1">
+                <div style="color:var(--neon-blue);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${statusIcon(t.status)} ${esc(t.shortTitle || t.title)}</div>
+                <div class="text-secondary" style="font-size:0.7rem">${esc(t.suite)} · ${esc(t.browser)}${t.currentStep ? ' · step: ' + esc(t.currentStep) : ''}</div>
+              </div>
+              <span class="text-yellow" data-live-start="${t.attemptStartTime || t.startTime || Date.now()}">${fmtDur(Date.now() - (t.attemptStartTime || t.startTime || Date.now()))}</span>
+            </div>
+          `).join('') : '<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.78rem;padding:8px">No tests currently running.</div>';
+          $('lvQueuedList').innerHTML = queued.length ? queued.slice(0, 40).map((t) => `
+            <div class="slow-row" style="font-family:var(--font-mono);font-size:0.76rem">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.shortTitle || t.title)}</span>
+              <span class="text-secondary">Waiting</span>
+            </div>
+          `).join('') + (queued.length > 40 ? `<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.7rem;padding:6px">…and ${queued.length - 40} more queued</div>` : '')
+            : '<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.78rem;padding:8px">Queue empty.</div>';
+          $('lvRunningList').querySelectorAll('[data-lv-open]').forEach((el) => {
+            el.addEventListener('click', () => { const f = tests.find((x) => x.id === el.dataset.lvOpen); if (f) openDebugModal(f); });
+          });
+        }
+
+        function renderLiveExecution() {
+          const st = liveState; // Strictly liveState — NEVER mixed with viewedRun/history!
+          const tests = st?.tests || [];
+          const total = tests.length;
+          const queued = tests.filter((t) => t.status === 'queued' || t.status === 'pending').length;
+          const running = tests.filter((t) => t.status === 'running').length;
+          const retrying = tests.filter((t) => t.status === 'retrying').length;
+          const passed = tests.filter((t) => t.status === 'passed').length;
+          const flaky = tests.filter((t) => t.status === 'flaky').length;
+          const failed = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted').length;
+          const skipped = tests.filter((t) => t.status === 'skipped').length;
+          const blocked = tests.filter((t) => t.status === 'blocked').length;
+          const completed = passed + flaky + failed + skipped + blocked;
+          const remaining = Math.max(0, total - completed);
+          const pct = total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0;
+
+          // Execution Status Badge (pulsing LIVE ONLY when actively executing!)
+          const badge = $('lvExecBadge');
+          const rawStatus = sseLost ? 'connection_lost' : (st?.status || 'idle');
+          if (rawStatus === 'running' || rawStatus === 'starting') {
+            badge.className = 'live-exec-badge active-live';
+            badge.innerHTML = '<span class="live-dot" style="background:#fff;box-shadow:0 0 8px #ff0055"></span> LIVE · ' + rawStatus.toUpperCase();
+          } else if (rawStatus === 'passed') {
+            badge.className = 'live-exec-badge completed';
+            badge.textContent = 'COMPLETED';
+          } else if (rawStatus === 'failed') {
+            badge.className = 'live-exec-badge failed';
+            badge.textContent = 'FAILED';
+          } else if (rawStatus === 'interrupted') {
+            badge.className = 'live-exec-badge interrupted';
+            badge.textContent = 'INTERRUPTED';
+          } else if (rawStatus === 'connection_lost') {
+            badge.className = 'live-exec-badge conn-lost';
+            badge.textContent = 'CONNECTION LOST';
+          } else {
+            badge.className = 'live-exec-badge';
+            badge.textContent = 'IDLE';
+          }
+
+          $('lvRunId').textContent = st?.runId || 'NO ACTIVE RUN';
+          $('lvEnvChip').textContent = `ENV: ${(st?.environment || '—').toUpperCase()}`;
+          $('lvEnvChip').className = `rt-chip ${st?.environment === 'production' ? 'prod' : st?.environment === 'staging' ? 'stage' : ''}`;
+          $('lvBrowserChip').textContent = `BROWSER: ${(st?.browsers || []).join(', ') || '—'}`;
+          const activeSuites = [...new Set(tests.filter((t) => t.status === 'running' || t.status === 'retrying').map((t) => t.suite))];
+          $('lvSuiteChip').textContent = `SUITE: ${activeSuites.length ? activeSuites.join(', ') : (st?.suiteLabel || '—')}`;
+          $('lvStartTime').textContent = `Start: ${st?.startTime ? new Date(st.startTime).toLocaleTimeString() : '—'}`;
+          const dur = st?.status === 'running' ? Date.now() - (st.startTime || Date.now()) : (st?.duration || 0);
+          $('lvDuration').innerHTML = `<i class="far fa-clock"></i> ${fmtDur(dur)}`;
+          $('lvUpdated').textContent = `Updated: ${st?.lastUpdated ? new Date(st.lastUpdated).toLocaleTimeString() : '—'}`;
+          $('lvProgressFormula').textContent = `Progress: ${completed} / ${total} completed (${remaining} remaining)`;
+          $('lvProgressPct').textContent = `${pct}%`;
+
+          const seg = (n) => (total > 0 ? `${(n / total) * 100}%` : '0%');
+          $('lvSegPass').style.width = seg(passed);
+          $('lvSegFlaky').style.width = seg(flaky);
+          $('lvSegFail').style.width = seg(failed);
+          $('lvSegSkip').style.width = seg(skipped + blocked);
+          $('lvSegRun').style.width = seg(running + retrying);
+
+          // 10 Summary Cards
+          $('lvTotal').textContent = total;
+          $('lvQueued').textContent = queued;
+          $('lvRunning').textContent = running;
+          $('lvRunCard').classList.toggle('pulsing', running + retrying > 0);
+          $('lvPassed').textContent = passed;
+          $('lvFailed').textContent = failed;
+          $('lvSkipped').textContent = skipped;
+          $('lvBlockedSub').textContent = `${blocked} blocked`;
+          $('lvRetrying').textContent = retrying;
+          $('lvFlaky').textContent = flaky;
+          $('lvCompleted').textContent = completed;
+          $('lvRemaining').textContent = remaining;
+
+          renderLiveRunningQueued(tests);
+
+          // Expandable Suite Progress Accordion
+          const sMap = {};
+          for (const t of tests) {
+            const k = t.suite || 'General';
+            if (!sMap[k]) sMap[k] = { name: k, tests: [], total: 0, q: 0, r: 0, p: 0, f: 0, sk: 0, done: 0, start: null, dur: 0 };
+            const s = sMap[k];
+            s.tests.push(t); s.total++; s.dur += t.duration || 0;
+            if (t.startTime && (!s.start || t.startTime < s.start)) s.start = t.startTime;
+            if (t.status === 'passed' || t.status === 'flaky') { s.p++; s.done++; }
+            else if (t.status === 'failed' || t.status === 'interrupted') { s.f++; s.done++; }
+            else if (t.status === 'skipped' || t.status === 'blocked') { s.sk++; s.done++; }
+            else if (t.status === 'running' || t.status === 'retrying') s.r++;
+            else s.q++;
+          }
+          $('lvSuiteAccordion').innerHTML = Object.values(sMap).sort((a, b) => a.name.localeCompare(b.name)).map((s) => {
+            const sp = s.total ? Math.round((s.done / s.total) * 100) : 0;
+            const stLbl = s.r > 0 ? 'running' : s.f > 0 ? 'failed' : s.done === s.total && s.p > 0 ? 'passed' : 'queued';
+            const sw = (n) => (s.total ? `${(n / s.total) * 100}%` : '0%');
+            const isOpen = openSuites.has(s.name);
+            return `<div class="suite-acc ${isOpen ? 'open' : ''}" data-acc-suite="${esc(s.name)}">
+              <div class="suite-acc-head">
+                <i class="fas fa-chevron-${isOpen ? 'down' : 'right'} text-secondary" style="width:12px"></i>
+                <strong style="min-width:110px;color:var(--text-bright)">${esc(s.name)}</strong>
+                <span class="st-pill ${stLbl}" style="min-width:78px">${stLbl.toUpperCase()}</span>
+                <div class="rt-progress-track" style="flex:1;min-width:120px;height:5px;border-radius:3px">
+                  <div class="rt-seg pass" style="width:${sw(s.p)}"></div>
+                  <div class="rt-seg fail" style="width:${sw(s.f)}"></div>
+                  <div class="rt-seg skip" style="width:${sw(s.sk)}"></div>
+                  <div class="rt-seg run" style="width:${sw(s.r)}"></div>
+                </div>
+                <span class="text-secondary" style="font-size:0.72rem">${s.total}t · ${s.q}q · ${s.r}r · <span class="text-green">${s.p}p</span> · <span class="text-red">${s.f}f</span> · ${s.sk}sk · ${sp}% · ${fmtDur(s.dur)}</span>
+              </div>
+              <div class="suite-acc-body">
+                ${s.tests.map((t) => `<div class="slow-row" style="cursor:pointer;padding:6px 4px;font-family:var(--font-mono);font-size:0.76rem" data-lv-open="${esc(t.id)}">
+                  <span class="st-pill ${esc(t.status)}" style="min-width:90px">${statusIcon(t.status)}</span>
+                  <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.shortTitle || t.title)}</span>
+                  <span class="text-secondary">${t.status === 'queued' ? 'Waiting' : (t.status === 'running' || t.status === 'retrying') ? `<span class="text-blue" data-live-start="${t.attemptStartTime || t.startTime || Date.now()}">${fmtDur(Date.now() - (t.attemptStartTime || t.startTime || Date.now()))}</span>` : fmtDur(t.duration)}</span>
+                </div>`).join('')}
+              </div>
+            </div>`;
+          }).join('') || '<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.8rem">No suites discovered yet.</div>';
+          $('lvSuiteAccordion').querySelectorAll('.suite-acc-head').forEach((hd) => {
+            hd.addEventListener('click', () => {
+              const name = hd.parentElement.dataset.accSuite;
+              if (openSuites.has(name)) openSuites.delete(name); else openSuites.add(name);
+              hd.parentElement.classList.toggle('open');
+              const ic = hd.querySelector('i'); if (ic) ic.className = `fas fa-chevron-${openSuites.has(name) ? 'down' : 'right'} text-secondary`;
+            });
+          });
+          $('lvSuiteAccordion').querySelectorAll('[data-lv-open]').forEach((el) => {
+            el.addEventListener('click', (e) => { e.stopPropagation(); const f = tests.find((x) => x.id === el.dataset.lvOpen); if (f) openDebugModal(f); });
+          });
+
+          // Sync live table dropdowns
+          const fillSel = (id, vals, lbl) => {
+            const sel = $(id); const cur = sel.value;
+            const html = `<option value="">${lbl}</option>` + [...vals].sort().map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join('');
+            if (sel.innerHTML !== html) { sel.innerHTML = html; sel.value = cur; }
+          };
+          fillSel('lvSuiteFilter', new Set(tests.map((t) => t.suite).filter(Boolean)), 'All Suites');
+          fillSel('lvBrowserFilter', new Set(tests.map((t) => t.browser).filter(Boolean)), 'All Browsers');
+          fillSel('lvEnvFilter', new Set(tests.map((t) => t.environment).filter(Boolean)), 'All Envs');
+
+          // Live Test Case Monitoring Table
+          const q = $('lvSearch').value.trim().toLowerCase();
+          const sf = $('lvSuiteFilter').value;
+          const bf = $('lvBrowserFilter').value;
+          const ef = $('lvEnvFilter').value;
+          const order = { running: 0, retrying: 1, failed: 2, interrupted: 2, flaky: 3, queued: 4, passed: 5, blocked: 6, skipped: 7 };
+          const rows = tests.filter((t) => {
+            if (lvStatusFilter && t.status !== lvStatusFilter) return false;
+            if (sf && t.suite !== sf) return false;
+            if (bf && t.browser !== bf) return false;
+            if (ef && t.environment !== ef) return false;
+            if (q && !`${t.title} ${t.suite} ${t.file} ${t.error?.shortMessage || ''}`.toLowerCase().includes(q)) return false;
+            return true;
+          }).sort((a, b) => lvSortByDur ? ((b.duration || 0) - (a.duration || 0)) : ((order[a.status] ?? 9) - (order[b.status] ?? 9)));
+          $('lvTableCount').textContent = `${rows.length} of ${total}`;
+          $('lvTableBody').innerHTML = rows.length ? rows.map((t) => {
+            const isRun = t.status === 'running' || t.status === 'retrying';
+            const durHtml = t.status === 'queued' ? '<span class="text-secondary">Waiting</span>'
+              : isRun ? `<span class="text-blue" data-live-start="${t.attemptStartTime || t.startTime || Date.now()}">${fmtDur(Date.now() - (t.attemptStartTime || t.startTime || Date.now()))}</span>`
+              : fmtDur(t.duration);
+            return `<tr style="cursor:pointer" data-lv-open="${esc(t.id)}">
+              <td style="font-weight:600">${esc(t.shortTitle || t.title)}${t.currentStep ? `<div class="text-blue" style="font-family:var(--font-mono);font-size:0.68rem">↳ ${esc(t.currentStep)}</div>` : ''}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${esc(t.suite)}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${esc(t.browser)}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${esc(t.environment)}</td>
+              <td><span class="st-pill ${esc(t.status)}">${statusIcon(t.status)}</span></td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${durHtml}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${t.maxRetrySeen || t.retry || 0}</td>
+              <td style="font-family:var(--font-mono);font-size:0.74rem" class="text-secondary">${fmtClock(t.lastUpdated || t.endTime || t.startTime)}</td>
+            </tr>`;
+          }).join('') : '<tr><td colspan="8" class="text-secondary" style="text-align:center;padding:20px">No tests match filters.</td></tr>';
+          $('lvTableBody').querySelectorAll('[data-lv-open]').forEach((tr) => {
+            tr.addEventListener('click', () => { const f = tests.find((x) => x.id === tr.dataset.lvOpen); if (f) openDebugModal(f); });
+          });
+
+          // Live Failures & Attempt History
+          const fails = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted' || t.status === 'flaky' || t.status === 'retrying');
+          $('lvFailuresList').innerHTML = fails.length ? fails.map((t) => {
+            const rawAtts = (t.attachments || []).filter((a) => a.path);
+            const atts = rawAtts.length ? rawAtts : (t.attempts || []).flatMap((a) => (a.attachments || []).filter((x) => x.path));
+            const trace = atts.find((a) => a.contentType === 'application/zip' || /\.zip$/i.test(a.path) || /^trace$/i.test(a.name || ''));
+            return `<div class="stability-card" style="margin-bottom:8px;border-left:3px solid ${t.status === 'failed' ? 'var(--neon-red)' : 'var(--neon-yellow)'}">
+              <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+                <strong><span class="st-pill ${esc(t.status)}">${statusIcon(t.status)}</span> ${esc(t.shortTitle || t.title)}</strong>
+                ${t.error?.category ? `<span class="cat-badge">${esc(t.error.category)}</span>` : ''}
+              </div>
+              <div class="text-secondary" style="font-size:0.7rem;margin:4px 0">${esc(t.suite)} · ${esc(t.browser)} · ${esc(t.environment)} · Retry #${t.maxRetrySeen || t.retry || 0} · ${fmtClock(t.endTime || t.lastUpdated)}</div>
+              ${t.error?.shortMessage ? `<div class="text-red" style="font-size:0.74rem;margin-bottom:6px">${esc(t.error.shortMessage)}</div>` : ''}
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button class="btn-action sm" data-lv-open="${esc(t.id)}">INSPECT (SHOT/LOGS)</button>
+                ${trace ? `<a class="btn-action sm blue" href="/api/artifacts?path=${encodeURIComponent(trace.path)}&download=1">TRACE</a>` : ''}
+              </div>
+            </div>`;
+          }).join('') : '<div class="text-green" style="font-family:var(--font-mono);font-size:0.8rem;padding:12px">Zero failures in active live run!</div>';
+          $('lvFailuresList').querySelectorAll('[data-lv-open]').forEach((b) => {
+            b.addEventListener('click', () => { const f = tests.find((x) => x.id === b.dataset.lvOpen); if (f) openDebugModal(f); });
+          });
+
+          // Live Execution Timeline
+          const tlFilter = $('lvTimelineFilter').value;
+          const tlItems = (st?.timeline || []).filter((it) => !tlFilter || it.type === tlFilter);
+          $('lvTimelineList').innerHTML = tlItems.length ? tlItems.slice(0, 120).map((it) => {
+            const col = /fail|interrupt/.test(it.type) ? 'var(--neon-red)' : /retry|flaky/.test(it.type) ? 'var(--neon-yellow)' : /pass|completed/.test(it.type) ? 'var(--neon-green)' : 'var(--neon-blue)';
+            return `<div class="tl-row">
+              <span class="text-secondary">${fmtClock(it.timestamp)}</span>
+              <span class="tl-type" style="color:${col}">${esc(it.type.replace(/_/g, ' '))}</span>
+              <div><strong style="color:var(--text-bright)">${esc(it.target)}</strong> <span class="text-secondary">[${esc(it.browser || it.env)}]</span><div class="text-secondary" style="font-size:0.7rem">${esc(it.details)}</div></div>
+            </div>`;
+          }).join('') : '<div class="text-secondary" style="padding:12px">Timeline events appear here during live execution (new runs populate full step-by-step events).</div>';
+
+          // Live Environment × Browser Matrix
+          let matrix = st?.envBrowserMatrix || [];
+          if (!matrix.length && tests.length) {
+            const m = {};
+            for (const t of tests) {
+              const k = `${t.environment}::${t.browser}`;
+              if (!m[k]) m[k] = { environment: t.environment, browser: t.browser, version: t.browserVersion || '', total: 0, queued: 0, running: 0, passed: 0, failed: 0, completed: 0, progressPercentage: 0 };
+              const x = m[k]; x.total++;
+              if (t.status === 'passed' || t.status === 'flaky') { x.passed++; x.completed++; }
+              else if (t.status === 'failed' || t.status === 'interrupted') { x.failed++; x.completed++; }
+              else if (t.status === 'running' || t.status === 'retrying') x.running++;
+              else if (t.status === 'skipped' || t.status === 'blocked') x.completed++;
+              else x.queued++;
+            }
+            matrix = Object.values(m).map((x) => ({ ...x, progressPercentage: x.total ? Number(((x.completed / x.total) * 100).toFixed(1)) : 0 }));
+          }
+          $('lvEnvBrowserMatrix').innerHTML = matrix.length ? `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px">${matrix.map((m) => `
+            <div class="stability-card">
+              <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                <strong class="${m.environment === 'production' ? 'text-red' : 'text-blue'}">${esc(m.environment.toUpperCase())} × ${esc(m.browser)}</strong>
+                <span class="text-secondary">${m.progressPercentage}%</span>
+              </div>
+              <div class="rt-progress-track" style="height:5px;border-radius:3px;margin-bottom:6px">
+                <div class="rt-seg pass" style="width:${m.total ? (m.passed / m.total) * 100 : 0}%"></div>
+                <div class="rt-seg fail" style="width:${m.total ? (m.failed / m.total) * 100 : 0}%"></div>
+                <div class="rt-seg run" style="width:${m.total ? (m.running / m.total) * 100 : 0}%"></div>
+              </div>
+              <div>Total: ${m.total} · Q: ${m.queued} · R: ${m.running} · <span class="text-green">P: ${m.passed}</span> · <span class="text-red">F: ${m.failed}</span></div>
+            </div>`).join('')}</div>` : '<div class="text-secondary" style="font-family:var(--font-mono)">No active env/browser data yet.</div>';
+        }
+
+        function renderLiveCharts() {
+          if (typeof Chart === 'undefined') return;
+          const tick = getComputedStyle(document.body).getPropertyValue('--text-secondary').trim() || '#888';
+          const grid = getComputedStyle(document.body).getPropertyValue('--border-medium').trim() || '#333';
+          const rebuild = (key, id, cfg) => {
+            if (charts[key]) charts[key].destroy();
+            const ctx = $(id)?.getContext('2d');
+            if (ctx) charts[key] = new Chart(ctx, cfg);
+          };
+          const tests = liveState?.tests || [];
+          const q = tests.filter((t) => t.status === 'queued' || t.status === 'pending').length;
+          const r = tests.filter((t) => t.status === 'running' || t.status === 'retrying').length;
+          const p = tests.filter((t) => t.status === 'passed' || t.status === 'flaky').length;
+          const f = tests.filter((t) => t.status === 'failed' || t.status === 'interrupted').length;
+          const done = tests.length - q - r;
+
+          rebuild('lvState', 'lvStateChart', {
+            type: 'doughnut',
+            data: { labels: ['Running', 'Queued', 'Completed'], datasets: [{ data: [r, q, done], backgroundColor: ['#00d8ff', '#555', '#00ff41'] }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: tick, font: { size: 11 } } } } },
+          });
+          rebuild('lvPF', 'lvPassFailChart', {
+            type: 'bar',
+            data: { labels: ['Passed', 'Failed'], datasets: [{ data: [p, f], backgroundColor: ['#00ff41', '#ff0055'] }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+          const sMap = {};
+          for (const t of tests) {
+            if (!sMap[t.suite]) sMap[t.suite] = { total: 0, done: 0 };
+            sMap[t.suite].total++;
+            if (['passed', 'flaky', 'failed', 'interrupted', 'skipped', 'blocked'].includes(t.status)) sMap[t.suite].done++;
+          }
+          rebuild('lvSuite', 'lvSuiteChart', {
+            type: 'bar',
+            data: { labels: Object.keys(sMap), datasets: [{ label: 'Progress %', data: Object.values(sMap).map((s) => s.total ? Math.round((s.done / s.total) * 100) : 0), backgroundColor: '#00d8ff' }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { min: 0, max: 100, ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+        }
+
+        // ── VIEW 1: DASHBOARD + REAL-TIME TELEMETRY STRIP ──────────────────────
+        function renderDashboard(run) {
+          const tests = getActiveTests();
+          const total = tests.length;
+          const cleanPassed = tests.filter((t) => t.status === 'passed').length;
+          const flaky = tests.filter((t) => t.status === 'flaky').length;
+          const failed = tests.filter((t) => t.status === 'failed').length;
+          const running = tests.filter((t) => t.status === 'running').length;
+          const retrying = tests.filter((t) => t.status === 'retrying').length;
+          const queued = tests.filter((t) => t.status === 'queued' || t.status === 'pending').length;
+          const skipped = tests.filter((t) => t.status === 'skipped').length;
+          const blocked = tests.filter((t) => t.status === 'blocked').length;
+          const retried = tests.filter((t) => (t.maxRetrySeen || t.retry || 0) > 0).length;
+          const executed = cleanPassed + flaky + failed;
+          const completed = executed + skipped + blocked;
+          const passPct = executed > 0 ? Number((((cleanPassed + flaky) / executed) * 100).toFixed(2)) : 0;
+          const progPct = total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0;
+          const dur = $('suiteFilter').value === 'all'
+            ? (run?.status === 'running' && !viewedRun ? Date.now() - (run.startTime || Date.now()) : (run?.duration || tests.reduce((a, t) => a + (t.duration || 0), 0)))
+            : tests.reduce((a, t) => a + (t.duration || 0), 0);
+
+          // Update Telemetry Strip + Progress Bar (visible across all views!)
+          $('rtRunId').textContent = run?.runId || 'NO RUN';
+          const envName = String(run?.environment || 'unknown');
+          $('rtEnvChip').textContent = `ENV: ${envName.toUpperCase()}`;
+          $('rtEnvChip').className = `rt-chip ${envName === 'production' ? 'prod' : envName === 'staging' ? 'stage' : ''}`;
+          $('rtProfileChip').textContent = `PROFILE: ${run?.profile || 'default'}`;
+          $('rtBrowserChip').textContent = `BROWSER: ${(run?.browsers || []).join(', ') || '—'}`;
+          const stVal = String(run?.status || 'idle');
+          $('rtStatusChip').textContent = `STATUS: ${stVal.toUpperCase()}`;
+          $('rtStatusChip').className = `rt-chip ${stVal === 'running' ? 'running' : stVal === 'failed' ? 'failed' : stVal === 'passed' ? 'passed' : ''}`;
+          $('rtElapsed').innerHTML = `<i class="far fa-clock"></i> ${fmtDur(dur)}`;
+          $('rtPct').textContent = `${progPct}%`;
+
+          const seg = (n) => (total > 0 ? `${(n / total) * 100}%` : '0%');
+          $('rtProgPass').style.width = seg(cleanPassed);
+          $('rtProgFlaky').style.width = seg(flaky);
+          $('rtProgFail').style.width = seg(failed);
+          $('rtProgSkip').style.width = seg(skipped + blocked);
+          $('rtProgRun').style.width = seg(running + retrying);
+
+          // Sidebar live badges
+          $('navBadgeFailed').textContent = failed;
+          $('navBadgeRunning').textContent = running + retrying;
+
+          // Update 9-card Real-Time KPI row
+          $('dashTotal').textContent = total;
+          $('dashTotalSub').textContent = `${progPct}% complete`;
+          $('rtPassed').textContent = cleanPassed;
+          $('dashFail').textContent = failed;
+          $('rtRunning').textContent = running + retrying;
+          $('rtRunningCard').classList.toggle('pulsing', running + retrying > 0);
+          $('rtRetryingSub').textContent = `${retrying} retrying`;
+          $('rtPending').textContent = queued;
+          $('rtSkipped').textContent = skipped;
+          $('rtBlockedSub').textContent = `${blocked} blocked`;
+          $('rtRetried').textContent = retried;
+          $('rtFlaky').textContent = flaky;
+          $('dashPass').textContent = `${passPct}%`;
+          $('dashDur').textContent = `${executed} exec · ${fmtDur(dur)}`;
+
+          // Live Suite Progress Cards (always built from full active run tests so you can switch suites easily!)
+          const allRunTests = run?.tests || [];
+          const suiteBuckets = {};
+          for (const t of allRunTests) {
+            const k = t.suite || 'General';
+            if (!suiteBuckets[k]) suiteBuckets[k] = { name: k, total: 0, p: 0, fl: 0, f: 0, r: 0, sk: 0, q: 0, dur: 0 };
+            const b = suiteBuckets[k];
+            b.total++; b.dur += t.duration || 0;
+            if (t.status === 'passed') b.p++;
+            else if (t.status === 'flaky') b.fl++;
+            else if (t.status === 'failed') b.f++;
+            else if (t.status === 'running' || t.status === 'retrying') b.r++;
+            else if (t.status === 'skipped' || t.status === 'blocked') b.sk++;
+            else b.q++;
+          }
+          const activeSuiteFilter = $('suiteFilter').value;
+          const suiteList = Object.values(suiteBuckets).sort((a, b) => a.name.localeCompare(b.name));
+          $('rtSuiteCountLabel').textContent = activeSuiteFilter === 'all' ? `${suiteList.length} suites (click to filter)` : `Filtered: ${activeSuiteFilter} (click again to reset)`;
+          $('rtSuiteGrid').innerHTML = suiteList.length ? suiteList.map((b) => {
+            const exec = b.p + b.fl + b.f;
+            const rate = exec ? Math.round(((b.p + b.fl) / exec) * 100) : 0;
+            const st = b.r > 0 ? 'running' : b.f > 0 ? 'failed' : b.p + b.fl > 0 ? 'passed' : 'queued';
+            const sw = (n) => (b.total ? `${(n / b.total) * 100}%` : '0%');
+            return `<div class="rt-suite-card ${activeSuiteFilter === b.name ? 'active-suite' : ''}" data-suite-pick="${esc(b.name)}">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+                <strong style="font-family:var(--font-mono);font-size:0.86rem">${esc(b.name)}</strong>
+                <span class="st-pill ${st}" style="font-size:0.68rem">${b.r > 0 ? 'RUN' : b.f > 0 ? 'FAIL' : b.p + b.fl > 0 ? 'PASS' : 'QUEUE'}</span>
+              </div>
+              <div class="rt-suite-bar">
+                <div class="rt-seg pass" style="width:${sw(b.p)}"></div>
+                <div class="rt-seg flaky" style="width:${sw(b.fl)}"></div>
+                <div class="rt-seg fail" style="width:${sw(b.f)}"></div>
+                <div class="rt-seg skip" style="width:${sw(b.sk)}"></div>
+                <div class="rt-seg run" style="width:${sw(b.r)}"></div>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.7rem;color:var(--text-secondary)">
+                <span><span class="text-green">${b.p + b.fl}p</span> / <span class="text-red">${b.f}f</span> / ${b.total}t</span>
+                <span style="color:var(--neon-cyan)">${rate}%</span>
+              </div>
+            </div>`;
+          }).join('') : '<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.8rem">No suites discovered yet.</div>';
+          $('rtSuiteGrid').querySelectorAll('[data-suite-pick]').forEach((card) => {
+            card.addEventListener('click', () => {
+              const name = card.dataset.suitePick;
+              $('suiteFilter').value = $('suiteFilter').value === name ? 'all' : name;
+              scheduleRender();
+            });
+          });
+
+          // Slowest Tests (Top 5)
+          const slowest = [...tests].filter((t) => (t.duration || 0) > 0).sort((a, b) => b.duration - a.duration).slice(0, 5);
+          $('slowTestsList').innerHTML = slowest.length ? slowest.map((t) => `
+            <div class="slow-row" style="cursor:pointer" data-open-test="${esc(t.id)}">
+              <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.shortTitle || t.title)}</span>
+              <span class="text-yellow" style="font-family:var(--font-mono);white-space:nowrap">${fmtDur(t.duration)}</span>
+            </div>
+          `).join('') : '<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.82rem">No duration data recorded.</div>';
+          $('slowTestsList').querySelectorAll('[data-open-test]').forEach((el) => {
+            el.addEventListener('click', () => { const f = tests.find((x) => x.id === el.dataset.openTest); if (f) openDebugModal(f); });
+          });
+
+          // Enterprise Intelligence (from filtered history)
+          const hist = getFilteredHistory().slice(0, 20);
+          $('biRunCount').textContent = hist.length;
+          const suiteAgg = {};
+          for (const r of hist) {
+            const k = r.suiteLabel || (r.suites || [])[0] || 'General';
+            if (!suiteAgg[k]) suiteAgg[k] = { totalDur: 0, count: 0, failed: 0 };
+            suiteAgg[k].totalDur += r.duration || 0;
+            suiteAgg[k].count += 1;
+            suiteAgg[k].failed += r.failed || 0;
+          }
+          const bottlenecks = Object.entries(suiteAgg).map(([name, s]) => ({
+            name, avg: s.count ? s.totalDur / s.count : 0, failed: s.failed,
+          })).sort((a, b) => b.avg - a.avg).slice(0, 8);
+          $('bottleneckTableBody').innerHTML = bottlenecks.length ? bottlenecks.map((b) => `
+            <tr>
+              <td style="font-family:var(--font-mono)">${esc(b.name)}</td>
+              <td class="text-yellow" style="font-family:var(--font-mono)">${fmtDur(b.avg)}</td>
+              <td><span class="st-pill ${b.avg > 300000 ? 'failed' : b.avg > 60000 ? 'flaky' : 'passed'}">${b.avg > 300000 ? 'HIGH' : b.avg > 60000 ? 'MED' : 'LOW'}</span></td>
+            </tr>
+          `).join('') : '<tr><td colspan="3" class="text-secondary">No history yet.</td></tr>';
+
+          // Stability Index across current run tests (flaky/retried highlighted)
+          const stabilityItems = [...tests].sort((a, b) => ((b.maxRetrySeen || 0) - (a.maxRetrySeen || 0)) || (a.status === 'failed' ? -1 : 1)).slice(0, 12);
+          $('stabilityGrid').innerHTML = stabilityItems.length ? stabilityItems.map((t) => {
+            const score = t.status === 'failed' ? 0 : t.status === 'flaky' ? 50 : (t.maxRetrySeen || 0) > 0 ? 75 : 100;
+            const color = score === 100 ? 'var(--neon-green)' : score >= 50 ? 'var(--neon-yellow)' : 'var(--neon-red)';
+            return `<div class="stability-card">
+              <div style="display:flex;justify-content:space-between;margin-bottom:4px">
+                <span style="color:${color};font-weight:700">${score}%</span>
+                <span class="text-secondary">r${t.maxRetrySeen || 0}</span>
+              </div>
+              <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.shortTitle || t.title)}">${esc(t.shortTitle || t.title)}</div>
+            </div>`;
+          }).join('') : '<div class="text-secondary">No test data.</div>';
+
+          // Code Intelligence & Coverage (real repo scan via /api/code-intel)
+          if (codeIntel) {
+            $('codeMetrics').innerHTML = [
+              ['Spec Files', codeIntel.specFiles, 'var(--neon-blue)'],
+              ['Page Objects', codeIntel.pageObjectsCount, 'var(--neon-green)'],
+              ['Utilities & Helpers', codeIntel.utilities, 'var(--neon-yellow)'],
+              ['Data & API Modules', codeIntel.dataModules + codeIntel.apiModules, 'var(--neon-purple)'],
+              ['Total Code Lines', codeIntel.totalLines.toLocaleString(), 'var(--text-bright)'],
+            ].map(([label, val, color]) => `
+              <div style="display:flex;justify-content:space-between;padding:9px 12px;background:var(--bg-primary);border:1px solid var(--border-medium);border-radius:5px;font-family:var(--font-mono)">
+                <span class="text-secondary">${esc(label)}</span>
+                <strong style="color:${color}">${esc(val)}</strong>
+              </div>
+            `).join('');
+            $('pageCoverage').innerHTML = (codeIntel.pageObjects || []).map((po) => `
+              <div class="po-chip"><i class="fas fa-file-code"></i><div style="margin-top:4px">${esc(po)}</div></div>
+            `).join('');
+          }
+        }
+
+        // ── VIEW 2: SMART REPORT ────────────────────────────────────────────────
+        function renderSmartReport(run) {
+          const tests = getActiveTests();
+          const passed = tests.filter((t) => t.status === 'passed').length;
+          const flaky = tests.filter((t) => t.status === 'flaky').length;
+          const failed = tests.filter((t) => t.status === 'failed').length;
+          const skipped = tests.filter((t) => t.status === 'skipped').length;
+          const blocked = tests.filter((t) => t.status === 'blocked').length;
+          const running = tests.filter((t) => t.status === 'running' || t.status === 'retrying').length;
+          const retried = tests.filter((t) => (t.maxRetrySeen || 0) > 0).length;
+          const slow = tests.filter((t) => (t.duration || 0) > 30000).length;
+          const executed = passed + flaky + failed;
+          const passPct = executed > 0 ? Math.round(((passed + flaky) / executed) * 100) : 0;
+
+          const grade = passPct >= 95 ? 'S+' : passPct >= 85 ? 'A' : passPct >= 70 ? 'B' : passPct >= 50 ? 'C' : executed ? 'F' : '—';
+          const gb = $('srGrade');
+          gb.textContent = grade;
+          gb.className = `grade-badge ${passPct >= 85 ? '' : passPct >= 60 ? 'mid' : executed ? 'bad' : ''}`;
+          $('srTimestamp').textContent = run?.startTime ? new Date(run.startTime).toUTCString() : '—';
+
+          const ring = $('srRing');
+          ring.setAttribute('stroke', passPct >= 80 ? 'var(--neon-green)' : passPct >= 50 ? 'var(--neon-yellow)' : 'var(--neon-red)');
+          ring.setAttribute('stroke-dashoffset', String(301.59 * (1 - passPct / 100)));
+          $('srRingText').textContent = `${passPct}%`;
+
+          $('srPassed').textContent = passed;
+          $('srFailed').textContent = failed;
+          $('srSkipped').textContent = skipped;
+          $('srFlaky').textContent = flaky;
+          $('srSlow').textContent = slow;
+          $('srDur').textContent = fmtDur(run?.duration || tests.reduce((a, t) => a + (t.duration || 0), 0));
+
+          // Real Data-Driven Failure Insights (zero hardcoded percentages!)
+          const failedTests = tests.filter((t) => t.status === 'failed');
+          const insights = [];
+          if (!failedTests.length && executed > 0) {
+            insights.push(`<li class="text-green">All ${executed} executed test(s) passed cleanly with zero terminal failures.</li>`);
+          } else if (failedTests.length) {
+            const timeouts = failedTests.filter((t) => /timeout/i.test(t.error?.message || '')).length;
+            const asserts = failedTests.filter((t) => /expect\(/i.test(t.error?.message || '')).length;
+            const bySuite = {};
+            failedTests.forEach((t) => { bySuite[t.suite] = (bySuite[t.suite] || 0) + 1; });
+            const topSuite = Object.entries(bySuite).sort((a, b) => b[1] - a[1])[0];
+            if (timeouts) insights.push(`<li>Pattern detected: <strong>${Math.round((timeouts / failedTests.length) * 100)}%</strong> (${timeouts}/${failedTests.length}) of failures are <span class="text-yellow">TimeoutError</span> events.</li>`);
+            if (asserts) insights.push(`<li>Assertion mismatch count: <strong>${asserts}</strong> failure(s) failed explicit Playwright <code>expect()</code> checks.</li>`);
+            if (topSuite) insights.push(`<li>Highest concentration: <strong>${esc(topSuite[0])}</strong> suite accounts for ${topSuite[1]} of ${failedTests.length} failure(s).</li>`);
+          }
+          if (flaky > 0) insights.push(`<li>Stability alert: <span class="text-yellow">${flaky} flaky test(s)</span> passed only after retry.</li>`);
+          if (slow > 0) insights.push(`<li>Performance note: <span class="text-blue">${slow} test(s)</span> took longer than 30s.</li>`);
+          $('aiInsightsBody').innerHTML = insights.length ? `<ul style="margin-left:20px">${insights.join('')}</ul>` : '<p class="text-secondary">Waiting for test execution data...</p>';
+
+          // Smart test list
+          const q = $('srSearch').value.trim().toLowerCase();
+          const stF = $('srStatusFilter').value;
+          const filtered = tests.filter((t) => {
+            if (stF && t.status !== stF) return false;
+            if (q && !`${t.title} ${t.suite} ${t.error?.shortMessage || ''}`.toLowerCase().includes(q)) return false;
+            return true;
+          });
+          $('srTestList').innerHTML = filtered.length ? filtered.map((t) => `
+            <div class="slow-row" style="cursor:pointer;padding:12px 10px" data-open-sr="${esc(t.id)}">
+              <div style="display:flex;align-items:center;gap:12px;min-width:0;flex:1">
+                <span class="st-pill ${esc(t.status)}" style="min-width:86px">${statusIcon(t.status)}</span>
+                <div style="min-width:0;flex:1">
+                  <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.shortTitle || t.title)}</div>
+                  <div class="text-secondary" style="font-family:var(--font-mono);font-size:0.74rem">${esc(t.suite)} · ${esc(t.browser)} · ${esc(t.file || 'history')} ${t.error?.shortMessage ? '· ' + esc(t.error.shortMessage.slice(0, 80)) : ''}</div>
+                </div>
+              </div>
+              <span class="text-yellow" style="font-family:var(--font-mono);white-space:nowrap">${fmtDur(t.duration)}</span>
+            </div>
+          `).join('') : '<div class="text-secondary" style="padding:16px">No tests match filter.</div>';
+          $('srTestList').querySelectorAll('[data-open-sr]').forEach((el) => {
+            el.addEventListener('click', () => { const f = tests.find((x) => x.id === el.dataset.openSr); if (f) openDebugModal(f); });
+          });
+        }
+
+        // ── VIEW 3: BLACK BOX (INLINE SCREENSHOTS, TRACE & ERROR PREVIEW) ───────
+        function renderBlackBox() {
+          const anomalies = getActiveTests().filter((t) => t.status === 'failed' || t.status === 'flaky');
+          $('failureList').innerHTML = anomalies.length ? anomalies.map((t) => {
+            const rawAtts = (t.attachments || []).filter((a) => a.path);
+            const atts = rawAtts.length ? rawAtts : (t.attempts || []).flatMap((a) => (a.attachments || []).filter((x) => x.path));
+            const img = atts.find((a) => /image\//i.test(a.contentType));
+            const trace = atts.find((a) => a.contentType === 'application/zip' || /\.zip$/i.test(a.path) || /^trace$/i.test(a.name || ''));
+            return `
+            <div class="anomaly-card ${t.status === 'flaky' ? 'flaky' : ''}" style="flex-direction:column;align-items:stretch;gap:12px">
+              <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px;flex-wrap:wrap">
+                <div style="min-width:0;flex:1">
+                  <div style="font-size:1.05rem;font-weight:700;color:var(--text-bright)">
+                    <span class="st-pill ${esc(t.status)}" style="margin-right:8px">${statusIcon(t.status)}</span>
+                    ${esc(t.shortTitle || t.title)}
+                  </div>
+                  <div class="text-secondary" style="font-family:var(--font-mono);font-size:0.76rem;margin-top:4px">
+                    ${fmtClock(t.endTime || t.startTime)} · ${esc(t.suite)} · ${esc(t.browser)} · Retry #${t.maxRetrySeen || t.retry || 0} · ${esc(t.file || '')}
+                  </div>
+                  ${t.error?.shortMessage ? `<div style="font-family:var(--font-terminal);font-size:0.78rem;color:var(--neon-red);margin-top:8px;padding:7px 10px;background:rgba(0,0,0,0.45);border-radius:4px">${esc(t.error.shortMessage)}</div>` : ''}
+                </div>
+                <div style="display:flex;gap:8px;flex-shrink:0">
+                  ${trace ? `<a class="btn-action sm blue" href="/api/artifacts?path=${encodeURIComponent(trace.path)}&download=1"><i class="fas fa-download"></i> TRACE</a>` : ''}
+                  <button class="btn-action sm" data-debug-id="${esc(t.id)}">DEBUG</button>
+                </div>
+              </div>
+              ${img ? `<img src="/api/artifacts?path=${encodeURIComponent(img.path)}" alt="Failure screenshot" loading="lazy" style="max-height:260px;max-width:520px;border:1px solid var(--border-medium);border-radius:4px;cursor:pointer;background:#000" data-debug-id="${esc(t.id)}" />` : ''}
+            </div>`;
+          }).join('') : '<div class="text-green" style="font-family:var(--font-mono);padding:24px;text-align:center"><i class="fas fa-shield-alt"></i> ZERO ANOMALIES DETECTED</div>';
+          $('failureList').querySelectorAll('[data-debug-id]').forEach((b) => {
+            b.addEventListener('click', () => { const f = getActiveTests().find((x) => x.id === b.dataset.debugId); if (f) openDebugModal(f); });
+          });
+        }
+
+        // ── VIEW 4: OPERATIONS (ENHANCED LIVE REGISTRY) ─────────────────────────
+        function renderOperations() {
+          const all = getActiveTests();
+          // Sync browser filter options
+          const brSet = new Set(all.map((t) => t.browser).filter(Boolean));
+          const bSel = $('opsBrowserFilter');
+          const curB = bSel.value;
+          const bHtml = '<option value="">All Browsers</option>' + [...brSet].sort().map((b) => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+          if (bSel.innerHTML !== bHtml) { bSel.innerHTML = bHtml; bSel.value = curB; }
+
+          const q = $('testSearch').value.trim().toLowerCase();
+          const stF = $('opsStatusFilter').value;
+          const brF = bSel.value;
+          const fileF = $('opsFileFilter').value.trim().toLowerCase();
+          const order = { running: 0, retrying: 1, failed: 2, flaky: 3, queued: 4, passed: 5, blocked: 6, skipped: 7 };
+
+          const rows = all.filter((t) => {
+            if (stF && t.status !== stF) return false;
+            if (brF && t.browser !== brF) return false;
+            if (fileF && !String(t.file || '').toLowerCase().includes(fileF)) return false;
+            if (q && !`${t.title} ${t.suite} ${t.file} ${t.error?.shortMessage || ''}`.toLowerCase().includes(q)) return false;
+            return true;
+          }).sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9));
+
+          $('opsCountLabel').textContent = `${rows.length} of ${all.length} shown`;
+          $('opsTable').innerHTML = rows.length ? rows.map((t) => `
+            <tr>
+              <td><span class="st-pill ${esc(t.status)}">${statusIcon(t.status)}</span></td>
+              <td style="font-family:var(--font-mono);font-size:0.8rem">${esc(t.suite)}</td>
+              <td style="font-weight:600">${esc(t.shortTitle || t.title)}<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.7rem">${esc(t.file || '—')}</div></td>
+              <td style="font-family:var(--font-mono);font-size:0.8rem">${esc(t.browser)}</td>
+              <td style="font-family:var(--font-mono);font-size:0.8rem">${t.maxRetrySeen || t.retry || 0}</td>
+              <td style="font-family:var(--font-mono);font-size:0.78rem">${fmtClock(t.startTime)}</td>
+              <td style="font-family:var(--font-mono);font-size:0.8rem">${t.duration ? fmtDur(t.duration) : '—'}</td>
+              <td class="text-red" style="font-family:var(--font-mono);font-size:0.72rem;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(t.error?.shortMessage || '')}">${esc(t.error?.shortMessage || '')}</td>
+              <td><button class="btn-action sm" data-ops-id="${esc(t.id)}">DETAILS</button></td>
+            </tr>
+          `).join('') : '<tr><td colspan="9" class="text-secondary" style="text-align:center;padding:24px">No matching tests found.</td></tr>';
+          $('opsTable').querySelectorAll('[data-ops-id]').forEach((b) => {
+            b.addEventListener('click', () => { const f = all.find((x) => x.id === b.dataset.opsId); if (f) openDebugModal(f); });
+          });
+        }
+
+        // ── VIEW 5: INSIGHTS (TERMINAL) ─────────────────────────────────────────
+        function renderInsights(run) {
+          const tests = getActiveTests();
+          const passed = tests.filter((t) => t.status === 'passed' || t.status === 'flaky').length;
+          const failed = tests.filter((t) => t.status === 'failed').length;
+          const skipped = tests.filter((t) => t.status === 'skipped' || t.status === 'blocked').length;
+          const flaky = tests.filter((t) => t.status === 'flaky').length;
+          const total = tests.length;
+          const exec = passed + failed;
+          const rate = exec ? Math.round((passed / exec) * 100) : 0;
+          const avgDur = total ? tests.reduce((a, t) => a + (t.duration || 0), 0) / total : 0;
+          const flakyRate = total ? Math.round((flaky / total) * 100) : 0;
+          const prev = historyRuns.find((r) => r.runId !== run?.runId);
+          const rateDelta = prev ? (rate - prev.passPercentage).toFixed(1) : '0.0';
+
+          $('summaryKPIs').innerHTML = [
+            ['SUCCESS RATE', `${rate}%`, `${Number(rateDelta) >= 0 ? '+' : ''}${rateDelta}% vs prev`, 'var(--neon-green)'],
+            ['TOTAL TESTS', total, `${run?.status || 'idle'}`, 'var(--text-bright)'],
+            ['AVG DURATION', fmtDur(avgDur), `${run?.environment || '—'}`, 'var(--neon-blue)'],
+            ['FLAKY RATE', `${flakyRate}%`, `${flaky} flaky test(s)`, 'var(--neon-yellow)'],
+          ].map(([label, val, sub, color]) => `
+            <article class="card" style="margin-bottom:0;text-align:center;border-color:${color === 'var(--text-bright)' ? 'var(--border-medium)' : color}">
+              <div class="card-header" style="justify-content:center">${label}</div>
+              <div class="metric-big" style="color:${color}">${val}</div>
+              <div style="font-family:var(--font-mono);font-size:0.75rem;color:var(--text-secondary);margin-top:6px">${esc(sub)}</div>
+            </article>
+          `).join('');
+
+          const pct = total ? Math.round(((passed + failed + skipped) / total) * 100) : 0;
+          $('progressSection').innerHTML = `
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:0.78rem;margin-bottom:8px">
+              <span class="text-secondary">EXECUTION PROGRESS</span>
+              <span class="text-green">${pct}% COMPLETED</span>
+            </div>
+            <div style="height:8px;background:var(--bg-primary);border-radius:4px;overflow:hidden;margin-bottom:16px">
+              <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--neon-green),var(--neon-blue))"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px">
+              <div style="border-left:3px solid var(--neon-green);padding:10px 14px;background:var(--bg-primary)"><div class="metric-big text-green" style="font-size:1.7rem">${passed}</div><div class="kpi-label">PASSED</div></div>
+              <div style="border-left:3px solid var(--neon-red);padding:10px 14px;background:var(--bg-primary)"><div class="metric-big text-red" style="font-size:1.7rem">${failed}</div><div class="kpi-label">FAILED</div></div>
+              <div style="border-left:3px solid var(--neon-yellow);padding:10px 14px;background:var(--bg-primary)"><div class="metric-big text-yellow" style="font-size:1.7rem">${skipped}</div><div class="kpi-label">SKIPPED / BLOCKED</div></div>
+            </div>
+          `;
+
+          const timed = tests.filter((t) => (t.duration || 0) > 0).sort((a, b) => b.duration - a.duration);
+          const slowest = timed[0];
+          const fastest = timed[timed.length - 1];
+          $('performanceMetrics').innerHTML = `
+            <div class="grid-1-1">
+              <div style="padding:18px;background:var(--bg-primary);border:1px solid var(--border-medium);border-radius:6px;text-align:center">
+                <div class="kpi-label">SLOWEST TEST</div>
+                <div style="font-weight:600;margin:6px 0">${slowest ? esc(slowest.shortTitle || slowest.title) : '—'}</div>
+                <div class="text-yellow" style="font-family:var(--font-mono);font-size:1.3rem">${slowest ? fmtDur(slowest.duration) : '—'}</div>
+              </div>
+              <div style="padding:18px;background:var(--bg-primary);border:1px solid var(--border-medium);border-radius:6px;text-align:center">
+                <div class="kpi-label"><i class="fas fa-bolt text-yellow"></i> FASTEST TEST</div>
+                <div style="font-weight:600;margin:6px 0">${fastest ? esc(fastest.shortTitle || fastest.title) : '—'}</div>
+                <div class="text-green" style="font-family:var(--font-mono);font-size:1.3rem">${fastest ? fmtDur(fastest.duration) : '—'}</div>
+              </div>
+            </div>
+          `;
+
+          // Environments (Actual vs Filter + STAGE vs PROD historical rollup) & Browsers Matrix
+          const envBuckets = { production: { runs: 0, p: 0, f: 0 }, staging: { runs: 0, p: 0, f: 0 } };
+          for (const r of historyRuns) {
+            const k = String(r.environment || '').toLowerCase();
+            if (envBuckets[k]) { envBuckets[k].runs++; envBuckets[k].p += r.passed || 0; envBuckets[k].f += r.failed || 0; }
+          }
+          const browsers = Object.values(run?.browsersSummary || {});
+          const actualEnv = String(run?.environment || 'unknown').toUpperCase();
+          const selectedEnv = $('envFilter').value === 'all' ? 'All (no filter)' : $('envFilter').value.toUpperCase();
+          $('envBrowserMatrix').innerHTML = `
+            <div class="text-secondary" style="font-family:var(--font-mono);font-size:0.74rem;margin-bottom:10px">
+              Actual Run Env: <strong class="${actualEnv === 'PRODUCTION' ? 'text-red' : 'text-blue'}">${esc(actualEnv)}</strong>
+              &nbsp;|&nbsp; Masked Base URL: <strong>${esc(run?.baseUrl || '—')}</strong>
+              &nbsp;|&nbsp; Selected Filter: <strong>${esc(selectedEnv)}</strong>
+            </div>
+            <div class="grid-1-1">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+                ${Object.entries(envBuckets).map(([name, b]) => {
+                  const eExec = b.p + b.f;
+                  const eRate = eExec ? ((b.p / eExec) * 100).toFixed(1) : '0.0';
+                  return `<div class="stability-card">
+                    <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                      <strong class="${name === 'production' ? 'text-red' : 'text-blue'}">${name.toUpperCase()}</strong>
+                      <span class="text-secondary">${b.runs} runs</span>
+                    </div>
+                    <div style="color:var(--neon-green)">Pass: ${b.p} &nbsp; <span class="text-red">Fail: ${b.f}</span></div>
+                    <div style="color:var(--neon-cyan);margin-top:3px">Rate: ${eRate}%</div>
+                  </div>`;
+                }).join('')}
+              </div>
+              <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px">
+                ${browsers.length ? browsers.map((b) => `<div class="stability-card">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:6px">
+                    <strong><i class="fab fa-${b.name === 'firefox' ? 'firefox' : b.name === 'edge' ? 'edge' : 'chrome'}"></i> ${esc(b.name)}</strong>
+                    <span class="text-secondary" style="font-size:0.68rem">${esc(b.version || '')}</span>
+                  </div>
+                  <div><span class="text-green">${b.passed}p</span> / <span class="text-red">${b.failed}f</span> / ${b.total}t</div>
+                  <div style="color:var(--neon-cyan);margin-top:3px">${b.passPercentage}% · ${fmtDur(b.duration)}</div>
+                </div>`).join('') : '<div class="text-secondary">No browser data.</div>'}
+              </div>
+            </div>
+          `;
+        }
+
+        // ── VIEW 6: LIVE LOGS & AUDIT CSV ───────────────────────────────────────
+        function renderLogsView() {
+          const src = $('logSourceSelect').value;
+          const el = $('logDisplay');
+          if (src === 'sse') {
+            const logs = getActiveRun()?.logs || [];
+            el.innerHTML = logs.length ? logs.slice(-300).map((l) => {
+              const cls = l.level === 'error' ? 'text-red' : l.level === 'warn' ? 'text-yellow' : 'text-green';
+              return `<div class="${cls}">[${fmtClock(l.timestamp)}] [${esc((l.level || 'info').toUpperCase())}] ${esc(l.message)}</div>`;
+            }).join('') : '<div class="text-secondary">// Waiting for live SSE log events...</div>';
+          } else if (src === 'file') {
+            el.innerHTML = fileLogs.length ? fileLogs.map((l) => `<div style="color:${/\bERROR\b/.test(l) ? 'var(--neon-red)' : /\bWARN\b/.test(l) ? 'var(--neon-yellow)' : '#d6e1d6'}">${esc(l)}</div>`).join('') : '<div class="text-secondary">// No lines found in logs/automation.log</div>';
+          } else {
+            const csv = auditData?.[src];
+            el.innerHTML = csv?.headers?.length ? `<table class="cyber-table" style="font-size:0.8rem"><thead><tr>${csv.headers.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${csv.rows.slice(0, 150).map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` : '<div class="text-secondary">// No audit CSV rows found.</div>';
+          }
+        }
+
+        // ── VIEW 7: ARCHIVES & COMPARE ──────────────────────────────────────────
+        function renderArchives() {
+          const allRows = getFilteredHistory();
+          const runQ = ($('archRunFilter')?.value || '').trim().toLowerCase();
+          const buildQ = ($('archBuildFilter')?.value || '').trim().toLowerCase();
+          const brF = $('archBrowserFilter')?.value || '';
+          const srcF = $('archSourceFilter')?.value || '';
+          const fromF = $('archFromFilter')?.value || '';
+          const toF = $('archToFilter')?.value || '';
+          const rows = allRows.filter((r) => {
+            if (runQ && !String(r.runId || '').toLowerCase().includes(runQ)) return false;
+            if (buildQ && !String(r.buildNumber || '').toLowerCase().includes(buildQ)) return false;
+            if (brF && !(r.browsers || []).some((b) => b.toLowerCase().includes(brF))) return false;
+            if (srcF && r.source !== srcF) return false;
+            if (fromF && r.startTime < new Date(fromF).getTime()) return false;
+            if (toF && r.startTime > new Date(toF + 'T23:59:59.999Z').getTime()) return false;
+            return true;
+          });
+          $('archiveCountLabel').textContent = `${rows.length} of ${allRows.length} runs`;
+          const opts = allRows.map((r) => `<option value="${esc(r.runId)}">[${r.source}] ${esc(r.runId)} (${r.environment}, ${r.passPercentage}%)</option>`).join('');
+          const oldB = $('cmpBase').value; const oldT = $('cmpTarget').value;
+          $('cmpBase').innerHTML = opts; $('cmpTarget').innerHTML = opts;
+          if (oldB) $('cmpBase').value = oldB;
+          if (oldT) $('cmpTarget').value = oldT;
+          else if (allRows.length >= 2) { $('cmpTarget').value = allRows[0].runId; $('cmpBase').value = allRows[1].runId; }
+
+          $('archiveTable').innerHTML = rows.length ? rows.map((r) => `
+            <tr>
+              <td style="font-family:var(--font-mono)">${esc(r.runId)}</td>
+              <td><span class="source-tag ${esc(r.source)}">${esc(r.source)}</span></td>
+              <td style="font-family:var(--font-mono)">${esc(r.environment)}</td>
+              <td style="font-family:var(--font-mono)">${new Date(r.startTime).toLocaleString()}</td>
+              <td style="font-family:var(--font-mono)" class="${r.passPercentage >= 80 ? 'text-green' : r.passPercentage >= 50 ? 'text-yellow' : 'text-red'}">${r.passPercentage}%</td>
+              <td><span class="st-pill ${r.failed > 0 ? 'failed' : 'passed'}">${r.failed > 0 ? 'FAIL' : 'PASS'}</span></td>
+              <td><button class="btn-action sm" data-archive-open="${esc(r.runId)}">OPEN</button></td>
+            </tr>
+          `).join('') : '<tr><td colspan="7" class="text-secondary" style="text-align:center;padding:24px">No archived reports found.</td></tr>';
+          $('archiveTable').querySelectorAll('[data-archive-open]').forEach((b) => {
+            b.addEventListener('click', async () => {
+              const res = await fetch(`/api/history/${encodeURIComponent(b.dataset.archiveOpen)}`);
+              if (!res.ok) return toast('Failed to open archived report', 'error');
+              viewedRun = await res.json();
+              $('timeFilter').value = viewedRun.runId;
+              showView('dashboard');
+              scheduleRender();
+            });
+          });
+        }
+
+        // ── VIEW 8: JENKINS ─────────────────────────────────────────────────────
+        function renderJenkinsJobs() {
+          const jobs = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
+          $('jenkinsJobsBody').innerHTML = jobs.length ? jobs.map((j, i) => `
+            <tr>
+              <td class="text-green"><i class="fas fa-circle"></i></td>
+              <td class="text-blue"><i class="fas fa-sun"></i></td>
+              <td style="font-family:var(--font-mono)">${esc(j.job)}</td>
+              <td>${esc(j.env)}</td>
+              <td>${esc(j.suite)}</td>
+              <td>—</td>
+              <td><a class="btn-action sm" href="${esc(j.url)}/job/${encodeURIComponent(j.job)}" target="_blank" rel="noopener">OPEN</a> <button class="btn-action sm red" data-del-job="${i}">REMOVE</button></td>
+            </tr>
+          `).join('') : '<tr><td colspan="7" class="text-secondary" style="text-align:center;padding:24px">No Jenkins jobs configured yet. Click "CONFIGURE / RUN BUILD" to add your Jenkins job URL (or run locally via <code>npm run test:regression</code>).</td></tr>';
+          $('jenkinsJobsBody').querySelectorAll('[data-del-job]').forEach((b) => {
+            b.addEventListener('click', () => {
+              const list = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
+              list.splice(Number(b.dataset.delJob), 1);
+              localStorage.setItem('chat360_jenkins_jobs', JSON.stringify(list));
+              renderJenkinsJobs();
+            });
+          });
+        }
+
+        // ── ALL CHARTS (Exact Original Charts via Chart.js) ─────────────────────
+        function renderAllCharts() {
+          if (typeof Chart === 'undefined') return;
+          const tick = getComputedStyle(document.body).getPropertyValue('--text-secondary').trim() || '#888';
+          const grid = getComputedStyle(document.body).getPropertyValue('--border-medium').trim() || '#333';
+          const rebuild = (key, id, cfg) => {
+            if (charts[key]) charts[key].destroy();
+            const ctx = $(id)?.getContext('2d');
+            if (ctx) charts[key] = new Chart(ctx, cfg);
+          };
+
+          const tests = getActiveTests();
+          const passed = tests.filter((t) => t.status === 'passed' || t.status === 'flaky').length;
+          const failed = tests.filter((t) => t.status === 'failed').length;
+          const skipped = tests.filter((t) => t.status === 'skipped' || t.status === 'blocked').length;
+          const hist = getFilteredHistory().slice(0, 10).reverse();
+
+          // 1. Execution History Trend (dual axis: Passed green area, Failed red line, Avg Duration yellow dashed)
+          rebuild('trend', 'trendChart', {
+            type: 'line',
+            data: {
+              labels: hist.map((r, i) => `Run ${i + 1}`),
+              datasets: [
+                { label: 'Passed', data: hist.map((r) => r.passed), borderColor: '#00ff41', backgroundColor: 'rgba(0,255,65,0.12)', fill: true, tension: 0.35, yAxisID: 'y' },
+                { label: 'Failed', data: hist.map((r) => r.failed), borderColor: '#ff0055', tension: 0.35, yAxisID: 'y' },
+                { label: 'Avg Duration (s)', data: hist.map((r) => Number(((r.duration || 0) / 1000).toFixed(1))), borderColor: '#fcee0a', borderDash: [5, 5], tension: 0.35, yAxisID: 'y1' },
+              ],
+            },
+            options: {
+              responsive: true, maintainAspectRatio: false,
+              plugins: { legend: { labels: { color: tick } } },
+              scales: {
+                y: { position: 'left', ticks: { color: tick }, grid: { color: grid } },
+                y1: { position: 'right', ticks: { color: '#fcee0a' }, grid: { display: false }, title: { display: true, text: 'Seconds', color: '#fcee0a' } },
+                x: { ticks: { color: tick }, grid: { color: grid } },
+              },
+            },
+          });
+
+          // 2. Status Doughnut
+          rebuild('doughnut', 'statusDoughnut', {
+            type: 'doughnut',
+            data: {
+              labels: ['Pass', 'Fail', 'Skip'],
+              datasets: [{ data: [passed, failed, skipped], backgroundColor: ['#00ff41', '#ff0055', '#fcee0a'], borderWidth: 1 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top', labels: { color: tick } } } },
+          });
+
+          // 3. Duration Distribution Histogram
+          const buckets = { '<5s': 0, '5-15s': 0, '15-30s': 0, '30-60s': 0, '>60s': 0 };
+          for (const t of tests) {
+            const s = (t.duration || 0) / 1000;
+            if (s < 5) buckets['<5s']++; else if (s < 15) buckets['5-15s']++; else if (s < 30) buckets['15-30s']++; else if (s < 60) buckets['30-60s']++; else buckets['>60s']++;
+          }
+          rebuild('durHist', 'durationHistChart', {
+            type: 'bar',
+            data: { labels: Object.keys(buckets), datasets: [{ label: 'Tests', data: Object.values(buckets), backgroundColor: '#00ff41' }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+
+          // 4. Suite Breakdown
+          const suiteMap = {};
+          for (const t of tests) {
+            const k = t.suite || 'General';
+            if (!suiteMap[k]) suiteMap[k] = { p: 0, f: 0 };
+            if (t.status === 'passed' || t.status === 'flaky') suiteMap[k].p++; else if (t.status === 'failed') suiteMap[k].f++;
+          }
+          rebuild('suiteChart', 'suiteChart', {
+            type: 'bar',
+            data: {
+              labels: Object.keys(suiteMap),
+              datasets: [
+                { label: 'Passed', data: Object.values(suiteMap).map((v) => v.p), backgroundColor: '#00ff41' },
+                { label: 'Failed', data: Object.values(suiteMap).map((v) => v.f), backgroundColor: '#ff0055' },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick } } }, scales: { x: { stacked: true, ticks: { color: tick } }, y: { stacked: true, ticks: { color: tick }, grid: { color: grid } } } },
+          });
+
+          // 5. Group Breakdown (Playwright @tags)
+          const tagMap = {};
+          for (const t of tests) {
+            const tags = (t.tags || []).length ? t.tags : [t.suite || 'untagged'];
+            for (const tg of tags) tagMap[tg] = (tagMap[tg] || 0) + 1;
+          }
+          rebuild('groupChart', 'groupChart', {
+            type: 'doughnut',
+            data: {
+              labels: Object.keys(tagMap),
+              datasets: [{ data: Object.values(tagMap), backgroundColor: ['#00d8ff', '#00ff41', '#bd00ff', '#fcee0a', '#ff0055', '#00ffff', '#ff9100'] }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'right', labels: { color: tick, font: { size: 11 } } } } },
+          });
+
+          // 6. Suite Performance History
+          rebuild('suiteTrend', 'suiteTrendChart', {
+            type: 'line',
+            data: {
+              labels: hist.map((r) => new Date(r.startTime).toLocaleDateString()),
+              datasets: [{ label: 'Pass Rate %', data: hist.map((r) => r.passPercentage), borderColor: '#00d8ff', backgroundColor: 'rgba(0,216,255,0.1)', fill: true, tension: 0.3 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick } } }, scales: { y: { min: 0, max: 100, ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+
+          // 7. Efficiency Trend (Avg seconds per test)
+          rebuild('eff', 'efficiencyChart', {
+            type: 'line',
+            data: {
+              labels: hist.map((r, i) => `R${i + 1}`),
+              datasets: [{ label: 'Sec / Test', data: hist.map((r) => r.total ? Number(((r.duration || 0) / 1000 / r.total).toFixed(1)) : 0), borderColor: '#bd00ff', tension: 0.3 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick } } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+
+          // 8. Hourly Failure Heatmap
+          const hours = new Array(24).fill(0);
+          for (const r of getFilteredHistory()) {
+            if (r.startTime && r.failed > 0) hours[new Date(r.startTime).getHours()] += r.failed;
+          }
+          rebuild('hourly', 'hourlyHeatmap', {
+            type: 'bar',
+            data: { labels: hours.map((_, h) => `${h}h`), datasets: [{ label: 'Failures', data: hours, backgroundColor: hours.map((v) => v > 5 ? '#ff0055' : v > 0 ? '#fcee0a' : '#2a2a2a') }] },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick, maxRotation: 0 }, grid: { display: false } } } },
+          });
+
+          // 9. Smart Report Trends & Duration charts
+          rebuild('srTrend', 'srTrendBar', {
+            type: 'bar',
+            data: {
+              labels: hist.map((r, i) => `R${i + 1}`),
+              datasets: [
+                { label: 'Pass', data: hist.map((r) => r.passed), backgroundColor: '#00ff41' },
+                { label: 'Fail', data: hist.map((r) => r.failed), backgroundColor: '#ff0055' },
+              ],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { labels: { color: tick } } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+
+          rebuild('srDur', 'srDurLine', {
+            type: 'line',
+            data: {
+              labels: tests.slice(0, 15).map((_, i) => `T${i + 1}`),
+              datasets: [{ label: 'ms', data: tests.slice(0, 15).map((t) => t.duration || 0), borderColor: '#00d8ff', tension: 0.25 }],
+            },
+            options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { ticks: { color: tick }, grid: { color: grid } }, x: { ticks: { color: tick }, grid: { display: false } } } },
+          });
+        }
+
+        // ── SPLIT DEBUG CONSOLE MODAL ───────────────────────────────────────────
+        function openDebugModal(t) {
+          $('modalTitle').textContent = t.shortTitle || t.title;
+          $('modalSubtitle').textContent = `${t.suite} | ${t.file || 'history'} | env=${t.environment} | browser=${t.browser} | duration=${fmtDur(t.duration)} | retry=${t.maxRetrySeen || t.retry || 0}`;
+          const lines = [];
+          lines.push(`STATUS: ${String(t.status || '').toUpperCase()}`);
+          if (t.error) {
+            lines.push('\n─── ERROR MESSAGE ───\n' + t.error.message);
+            if (t.error.expected !== null || t.error.actual !== null) {
+              lines.push(`\nEXPECTED: ${t.error.expected ?? '—'}\nACTUAL:   ${t.error.actual ?? '—'}`);
+            }
+            if (t.error.stack) lines.push('\n─── STACK TRACE ───\n' + t.error.stack);
+          }
+          if ((t.consoleErrors || []).length || (t.networkErrors || []).length) {
+            lines.push('\n─── CONSOLE / NETWORK ERRORS ───\n' + [...(t.consoleErrors || []), ...(t.networkErrors || [])].join('\n'));
+          }
+          if ((t.attempts || []).length > 1) {
+            lines.push('\n─── ATTEMPT HISTORY ───\n' + t.attempts.map((a) => `#${a.retry} ${a.mappedStatus || a.status} (${fmtDur(a.duration)})${a.error ? ' — ' + a.error : ''}`).join('\n'));
+          }
+          if ((t.logs || []).length) {
+            lines.push('\n─── EXECUTION LOGS ───\n' + t.logs.map((l) => `[${fmtClock(l.timestamp)}] ${l.message}`).join('\n'));
+          }
+          $('modalLogs').textContent = lines.join('\n') || 'No diagnostic logs recorded for this test.';
+
+          const rawAtts = (t.attachments || []).filter((a) => a.path);
+          const atts = rawAtts.length ? rawAtts : (t.attempts || []).flatMap((a) => (a.attachments || []).filter((x) => x.path));
+          $('modalMedia').innerHTML = atts.length ? atts.map((a) => {
+            const url = `/api/artifacts?path=${encodeURIComponent(a.path)}`;
+            if (/image\//i.test(a.contentType)) {
+              return `<div><div class="kpi-label" style="margin-bottom:4px">${esc(a.name)}</div><img src="${url}" alt="${esc(a.name)}" /></div>`;
+            }
+            if (/video\//i.test(a.contentType)) {
+              return `<div><div class="kpi-label" style="margin-bottom:4px">${esc(a.name)}</div><video src="${url}" controls></video></div>`;
+            }
+            const cmd = `npx playwright show-trace "${a.path}"`;
+            return `<div style="display:flex;gap:8px;flex-wrap:wrap"><a class="btn-action sm blue" href="${url}&download=1"><i class="fas fa-download"></i> ${esc(a.name)}</a><button class="btn-action sm" data-copy-cmd="${esc(cmd)}"><i class="fas fa-copy"></i> show-trace</button></div>`;
+          }).join('') : '<div class="text-secondary" style="font-family:var(--font-mono);text-align:center;margin-top:40px">No screenshots / video / trace captured.</div>';
+          $('modalMedia').querySelectorAll('[data-copy-cmd]').forEach((b) => {
+            b.addEventListener('click', () => { navigator.clipboard?.writeText(b.dataset.copyCmd); toast('Copied trace command!'); });
+          });
+          $('debugModal').classList.add('open');
+        }
+        $('modalCloseBtn').addEventListener('click', () => $('debugModal').classList.remove('open'));
+        $('debugModal').addEventListener('click', (e) => { if (e.target.id === 'debugModal') $('debugModal').classList.remove('open'); });
+
+        // ── Export, Jenkins, Filters, Drawer ────────────────────────────────────
+        function exportActiveJson() {
+          const run = getActiveRun();
+          if (!run) return toast('No run to export', 'error');
+          const blob = new Blob([JSON.stringify(run, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `${run.runId || 'chat360-report'}.json`;
+          a.click();
+          toast('Exported report JSON');
+        }
+        $('btnExport').addEventListener('click', exportActiveJson);
+
+        $('btnRunBuild').addEventListener('click', () => $('buildModal').classList.add('open'));
+        $('btnOpenBuildFromTab').addEventListener('click', () => $('buildModal').classList.add('open'));
+        $('buildModalClose').addEventListener('click', () => $('buildModal').classList.remove('open'));
+        $('btnSaveJenkinsJob').addEventListener('click', () => {
+          const url = $('jenkinsUrl').value.trim(); const job = $('jenkinsJob').value.trim();
+          if (!url || !job) return toast('Enter Jenkins URL and Job Name', 'error');
+          const list = JSON.parse(localStorage.getItem('chat360_jenkins_jobs') || '[]');
+          list.push({ url, job, env: $('jenkinsEnv').value, suite: $('jenkinsSuite').value });
+          localStorage.setItem('chat360_jenkins_jobs', JSON.stringify(list));
+          renderJenkinsJobs();
+          $('buildModal').classList.remove('open');
+          toast('Jenkins job saved locally');
+        });
+        $('btnLaunchJenkinsJob').addEventListener('click', () => {
+          const url = $('jenkinsUrl').value.trim().replace(/\/+$/, '');
+          const job = $('jenkinsJob').value.trim();
+          if (!url || !job) return toast('Enter Jenkins URL and Job Name', 'error');
+          window.open(`${url}/job/${encodeURIComponent(job)}`, '_blank', 'noopener');
+        });
+
+        $('envFilter').addEventListener('change', scheduleRender);
+        $('suiteFilter').addEventListener('change', scheduleRender);
+        $('timeFilter').addEventListener('change', async () => {
+          const val = $('timeFilter').value;
+          if (val === 'latest') { viewedRun = null; scheduleRender(); return; }
+          const r = await fetch(`/api/history/${encodeURIComponent(val)}`);
+          if (r.ok) { viewedRun = await r.json(); scheduleRender(); }
+        });
+        $('btnReturnLatest').addEventListener('click', () => { viewedRun = null; $('timeFilter').value = 'latest'; scheduleRender(); });
+
+        $('testSearch').addEventListener('input', renderOperations);
+        $('opsStatusFilter').addEventListener('change', renderOperations);
+        $('opsBrowserFilter').addEventListener('change', renderOperations);
+        $('opsFileFilter').addEventListener('input', renderOperations);
+        $('opsResetBtn').addEventListener('click', () => {
+          $('testSearch').value = ''; $('opsStatusFilter').value = ''; $('opsBrowserFilter').value = ''; $('opsFileFilter').value = '';
+          renderOperations();
+        });
+        ['archRunFilter', 'archBuildFilter', 'archBrowserFilter', 'archSourceFilter', 'archFromFilter', 'archToFilter'].forEach((id) => {
+          $(id).addEventListener('input', renderArchives);
+        });
+        $('archResetBtn').addEventListener('click', () => {
+          $('archRunFilter').value = ''; $('archBuildFilter').value = ''; $('archBrowserFilter').value = ''; $('archSourceFilter').value = ''; $('archFromFilter').value = ''; $('archToFilter').value = '';
+          renderArchives();
+        });
+        $('srSearch').addEventListener('input', () => renderSmartReport(getActiveRun()));
+        $('srStatusFilter').addEventListener('change', () => renderSmartReport(getActiveRun()));
+        $('logSourceSelect').addEventListener('change', refreshLogs);
+        $('btnRefreshLogs').addEventListener('click', refreshLogs);
+        $('btnClearLogs').addEventListener('click', () => { $('logDisplay').innerHTML = ''; toast('Log view cleared'); });
+
+        $('btnImportSelenium').addEventListener('click', async () => {
+          const r = await fetch('/api/import-selenium', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+          const d = await r.json();
+          toast(`Selenium import: ${d.imported || 0} imported, ${d.skipped || 0} skipped`, 'info');
+          loadInitial();
+        });
+
+        $('btnCompare').addEventListener('click', async () => {
+          const base = $('cmpBase').value; const target = $('cmpTarget').value;
+          if (!base || !target || base === target) return toast('Select two different runs', 'error');
+          const res = await fetch(`/api/compare?base=${encodeURIComponent(base)}&target=${encodeURIComponent(target)}`);
+          if (!res.ok) return toast('Compare failed', 'error');
+          const c = await res.json();
+          const listHtml = (items, empty, color) => items.length
+            ? `<ul style="margin:6px 0 0 18px;font-family:var(--font-mono);font-size:0.76rem;color:${color}">${items.map((i) => `<li>${esc(i.suite)} › ${esc(i.title)}${i.error ? ' — ' + esc(i.error.slice(0, 80)) : ''}</li>`).join('')}</ul>`
+            : `<div class="text-secondary" style="font-family:var(--font-mono);font-size:0.76rem;margin-top:4px">${empty}</div>`;
+          $('compareResult').innerHTML = `
+            <div class="grid-4" style="margin-bottom:10px">
+              <div class="stability-card"><div class="kpi-label">PASS DELTA</div><div class="metric-big ${c.delta.passPercentage >= 0 ? 'text-green' : 'text-red'}" style="font-size:1.5rem">${c.delta.passPercentage >= 0 ? '+' : ''}${c.delta.passPercentage}%</div></div>
+              <div class="stability-card"><div class="kpi-label">NEWLY FAILING</div><div class="metric-big text-red" style="font-size:1.5rem">${c.newlyFailing.length}</div></div>
+              <div class="stability-card"><div class="kpi-label">NEWLY FIXED</div><div class="metric-big text-green" style="font-size:1.5rem">${c.newlyFixed.length}</div></div>
+              <div class="stability-card"><div class="kpi-label">DURATION DELTA</div><div class="metric-big text-blue" style="font-size:1.35rem">${c.delta.duration >= 0 ? '+' : '-'}${fmtDur(Math.abs(c.delta.duration))}</div></div>
+            </div>
+            <div class="grid-1-1">
+              <div class="stability-card"><div class="kpi-label text-red">NEWLY FAILING TESTS</div>${listHtml(c.newlyFailing, 'None', 'var(--neon-red)')}</div>
+              <div class="stability-card"><div class="kpi-label text-green">NEWLY FIXED TESTS</div>${listHtml(c.newlyFixed, 'None', 'var(--neon-green)')}</div>
+            </div>
+          `;
+        });
+
+        // Bottom Debug Console drawer toggle
+        const toggleDrawer = () => {
+          const dr = $('debugConsoleDrawer');
+          const exp = dr.classList.toggle('expanded');
+          dr.classList.toggle('collapsed', !exp);
+          $('drawerExpandBtn').innerHTML = exp ? '&#9660; Collapse' : '&#9650; Expand';
+          if (exp) renderDrawer();
+        };
+        $('debugConsoleToggle').addEventListener('click', toggleDrawer);
+        $('drawerExpandBtn').addEventListener('click', (e) => { e.stopPropagation(); toggleDrawer(); });
+        $('drawerCloseBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          $('debugConsoleDrawer').classList.add('collapsed');
+          $('debugConsoleDrawer').classList.remove('expanded');
+        });
+        $('drawerClearBtn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          drawerLogs = [];
+          $('consoleCountBadge').textContent = '0';
+          $('debugConsoleBody').innerHTML = '';
+        });
+
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            $('debugModal').classList.remove('open');
+            $('buildModal').classList.remove('open');
+          }
+        });
+
+        // Click any KPI card to jump directly into OPERATIONS filtered by that status
+        document.querySelectorAll('#rtKpiGrid [data-jump-status]').forEach((card) => {
+          card.addEventListener('click', () => {
+            $('opsStatusFilter').value = card.dataset.jumpStatus || '';
+            showView('operations');
+            renderOperations();
+          });
+        });
+
+        // Live / Historical mode buttons (preserve existing historical filters!)
+        $('modeLiveBtn').addEventListener('click', () => showView('live'));
+        $('modeHistBtn').addEventListener('click', () => showView('dashboard'));
+
+        // Live Execution filters & quick status chips
+        document.querySelectorAll('#lvStatusChips [data-lv-st]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            lvStatusFilter = btn.dataset.lvSt;
+            document.querySelectorAll('#lvStatusChips .q-chip').forEach((c) => c.classList.toggle('active', c === btn));
+            renderLiveExecution();
+          });
+        });
+        ['lvSearch', 'lvSuiteFilter', 'lvBrowserFilter', 'lvEnvFilter', 'lvTimelineFilter'].forEach((id) => {
+          $(id).addEventListener('input', renderLiveExecution);
+        });
+        $('lvSortDurBtn').addEventListener('click', () => {
+          lvSortByDur = !lvSortByDur;
+          $('lvSortDurBtn').classList.toggle('blue', lvSortByDur);
+          renderLiveExecution();
+        });
+
+        // Live elapsed timer tick + in-place duration counters for every running test row!
+        setInterval(() => {
+          const now = Date.now();
+          if (liveState && liveState.status === 'running') {
+            if (!viewedRun) $('rtElapsed').innerHTML = `<i class="far fa-clock"></i> ${fmtDur(now - (liveState.startTime || now))}`;
+            if ($('lvDuration')) $('lvDuration').innerHTML = `<i class="far fa-clock"></i> ${fmtDur(now - (liveState.startTime || now))}`;
+          }
+          if (activeView === 'live') {
+            document.querySelectorAll('#view-live [data-live-start]').forEach((el) => {
+              const st = Number(el.dataset.liveStart);
+              if (st > 0) el.textContent = fmtDur(now - st);
+            });
+          }
+        }, 500);
+
+        // Boot
+        loadInitial().then(() => { refreshLogs(); connectSSE(); });
+      })();
+    </script>
+  </body>
+</html>

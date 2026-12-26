@@ -19,6 +19,10 @@ pipeline {
     WORKERS = "${params.WORKERS}"
     CHAT360_ATAC_EMAIL = credentials('chat360-email')
     CHAT360_ATAC_PASSWORD = credentials('chat360-password')
+    PRODUCTION_CHAT360_SUPERADMIN_EMAIL = credentials('chat360-prod-superadmin-email')
+    PRODUCTION_CHAT360_SUPERADMIN_PASSWORD = credentials('chat360-prod-superadmin-password')
+    STAGING_CHAT360_SUPERADMIN_EMAIL = credentials('chat360-staging-superadmin-email')
+    STAGING_CHAT360_SUPERADMIN_PASSWORD = credentials('chat360-staging-superadmin-password')
     SLACK_WEBHOOK_URL = credentials('slack-webhook')
   }
 

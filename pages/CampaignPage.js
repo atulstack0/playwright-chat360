@@ -42,7 +42,7 @@ class CampaignPage extends BasePage {
     this.testSectionTitle = this.el("//div[contains(text(),'Test')]");
     this.testNumberInput = this.el("//input[@type='tel' and contains(@class, 'form-control')]");
     this.userNameInput = this.el("//input[@type='text' and @placeholder='Enter Username value']");
-    this.testEmailInput = this.el("//input[@type='text' and @placeholder='Enter Useremail value']");
+    this.testEmailInput = this.el("//input[@type='text' and (@placeholder='Enter Env value' or @placeholder='Enter Useremail value')]");
     this.sendTestMessageBtn = this.el(
       "//span[contains(@class, 'mantine-Button-label') and normalize-space()='Send Test Message']",
     );
@@ -168,18 +168,28 @@ class CampaignPage extends BasePage {
     await this.waitForVisible(this.testSectionTitle);
     expect(await this.isDisplayed(this.testSectionTitle), 'Test section is not visible').toBe(true);
 
-    await this.type(this.testNumberInput, testNumber);
+    // Ensure the phone input ends up as exactly +91<10-digit-number> (react-phone-input-2 may keep or drop +91)
+    const digits = String(testNumber).replace(/\D/g, '').replace(/^91(?=\d{10}$)/, '');
+    await this.testNumberInput.waitFor({ state: 'visible', timeout: TIMEOUTS.LONG_WAIT });
+    await this.testNumberInput.fill(`+91${digits}`);
+    const afterFill = (await this.testNumberInput.inputValue()).replace(/\D/g, '');
+    if (afterFill !== `91${digits}`) {
+      await this.testNumberInput.click();
+      await this.testNumberInput.press('Control+A');
+      await this.testNumberInput.press('Backspace');
+      await this.testNumberInput.pressSequentially(`91${digits}`, { delay: 10 });
+    }
     await this.type(this.userNameInput, userName);
     await this.type(this.testEmailInput, testEmail);
 
     await this.waitForClickable(this.sendTestMessageBtn);
     await this.safeClick(this.sendTestMessageBtn);
 
-    // Success toast (FluentWait 30 s)
-    await this.waitForVisible(this.successToastTitle, TIMEOUTS.FLUENT_WAIT_TIMEOUT);
-    if (!(await this.isDisplayed(this.successToastMsg))) {
+    // Wait specifically for the test-message toast (avoid matching an earlier "Success" toast from Step 2)
+    await this.waitForVisible(this.successToastMsg, TIMEOUTS.FLUENT_WAIT_TIMEOUT).catch(async () => {
+      await this.waitForVisible(this.successToastTitle, TIMEOUTS.SMALL_WAIT);
       logger.warn("Toast title 'Success' seen, but the 'Message sent successfully' description was not visible");
-    }
+    });
 
     // "Did you receive the test message on 91XXXXXXXXXX?"
     const fullTestNumber = `91${testNumber}`;

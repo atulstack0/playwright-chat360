@@ -99,4 +99,5 @@ jobs:
             playwright-chat360/playwright-report/
             playwright-chat360/test-results/
             playwright-chat360/logs/
+            playwright-chat360/test-output/
           retention-days: 30

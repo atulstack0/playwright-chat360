@@ -41,6 +41,6 @@ const carouselData = {
 };
 
 /** Parameter placeholders typed into "Body Params" / button params. */
-const bodyParams = { index1: 'UserName', index2: 'UserEmail', authIndex1: 'user1', authButton: 'Copy OTP' };
+const bodyParams = { index1: 'UserName', index2: 'UserEmail', authIndex1: 'user1', authButton: 'OTP' };
 
 module.exports = { templateScenarios, sampleMedia, carouselData, bodyParams, MARKETING, UTILITY, AUTHENTICATION, TEXT, DOCUMENT, IMAGE, VIDEO, CAROUSEL };

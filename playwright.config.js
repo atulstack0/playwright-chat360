@@ -62,6 +62,34 @@ const ALL_PROJECTS = {
   },
 };
 
+/**
+ * Optional execution profile (PROFILE=regression | regression-all | smoke).
+ * Keeps the default `chrome` project free of duplicate runs while allowing
+ * cross-platform tag filtering without shell-quoting issues on Windows/CI.
+ */
+const PROFILE = String(process.env.PROFILE || '').trim().toLowerCase();
+const PROFILES = {
+  regression: {
+    grep: /@regression/,
+    grepInvert: /@utility|@whatsapp|@manual|@moengage/,
+    workers: 2, // avoids Meta / Chat360 API contention across template & campaign suites
+    retries: 2,
+  },
+  'regression-all': {
+    grep: /@regression/,
+    grepInvert: /@utility|@whatsapp|@manual/,
+    workers: 2,
+    retries: 2,
+  },
+  smoke: {
+    grep: /@smoke/,
+    grepInvert: /@utility|@whatsapp|@manual/,
+    workers: 2,
+    retries: 2,
+  },
+};
+const activeProfile = PROFILES[PROFILE] || {};
+
 const requested = String(process.env.BROWSER || 'chrome').toLowerCase();
 const projects =
   requested === 'all'
@@ -73,6 +101,8 @@ module.exports = defineConfig({
   testMatch: '**/*.spec.js',
   testIgnore: SELFTEST ? undefined : '**/_selftest/**', // self-test only runs on demand (npm run test:selftest)
   outputDir: './test-results',
+  grep: activeProfile.grep,
+  grepInvert: activeProfile.grepInvert,
 
   // Starts the mock Chat360 server for the self-test (Playwright waits for the port before running tests)
   webServer: SELFTEST
@@ -87,25 +117,26 @@ module.exports = defineConfig({
   // Every spec file runs in its own worker; independent tests inside a file run in parallel too.
   // Chained flows opt out with test.describe.configure({ mode: 'serial' }) (= dependsOnMethods).
   fullyParallel: true,
-  workers: process.env.WORKERS ? Number(process.env.WORKERS) : isCI ? 4 : undefined,
+  workers: process.env.WORKERS ? Number(process.env.WORKERS) : activeProfile.workers ?? (isCI ? 4 : undefined),
   forbidOnly: isCI,
 
   // ── Retries (RetryAnalyzer.MAX_RETRY_COUNT = 2) ────────────────────────────
-  retries: process.env.RETRIES !== undefined ? Number(process.env.RETRIES) : 2,
+  retries: process.env.RETRIES !== undefined ? Number(process.env.RETRIES) : activeProfile.retries ?? 2,
 
-  // ── Reporting (ExtentReports / TestNG XML / Slack) ─────────────────────────
+  // ── Reporting (ExtentReports / TestNG XML / Slack / Real-Time Dashboard) ──
   reporter: [
     ['list'],
     ['html', { outputFolder: 'playwright-report', open: 'never' }],
     ['junit', { outputFile: 'test-results/junit.xml' }],
     ['json', { outputFile: 'test-results/results.json' }],
+    ['./reporters/realtime-reporter.js'],
     ['./reporters/slack-reporter.js'],
   ],
 
   // ── Shared browser/context options ─────────────────────────────────────────
   use: {
     baseURL: getBaseUrl(),
-    headless,
+    headless: false,
     viewport: VIEWPORT,
     ignoreHTTPSErrors: true,
     actionTimeout: TIMEOUTS.IMPLICIT_WAIT, // implicit wait = 20 s
@@ -119,5 +150,5 @@ module.exports = defineConfig({
 
   projects,
 
-  metadata: { environment: getCurrentEnvironment(), baseUrl: getBaseUrl() },
+  metadata: { environment: getCurrentEnvironment(), baseUrl: getBaseUrl(), profile: PROFILE || 'default' },
 });

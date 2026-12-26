@@ -28,7 +28,7 @@
 | `utils/retry/RetryAnalyzer`, `RetryTransformer` | `retries` in config | |
 | `utils/retry/AdvancedDeleteTemplateRetryAnalyzer` | `test.describe.configure({ retries: 1 })` | cannot filter by exception type in Playwright |
 | `utils/reporters/SlackNotifier` | `reporters/slack-reporter.js` | |
-| `utils/reporters/ExtentManager/ExtentLogger/suiteListener/…` | Playwright HTML/JUnit/JSON reporters | |
+| `utils/reporters/ExtentManager/ExtentLogger/suiteListener/…`, `ReportIndexGenerator`, `ExecutionHistoryManager` | `reporters/realtime-reporter.js`, `reporters/history-store.js`, `reporters/sanitizer.js`, `dashboard/server.js`, `dashboard/index.html`, Playwright HTML/JUnit/JSON reporters | Real-time SSE monitoring dashboard preserving the original `Chat360 \| Ultimate Dashboard` UI + immutable run history & artifact archival (`test-output/reporting/`) + Selenium history import (`npm run history:import`) |
 | `hooks/Hooks` (Cucumber) | – | unused (no feature files) |
 | `testsuites/*.xml` | tags + npm scripts + `playwright.config.js` | |
 
@@ -58,8 +58,7 @@ Webhook, Live Chat, valid Login).
    MoEngage login (ends on `#/campaigns/all`), webhook delete is now *confirmed*, `DeleteTemplate` waits for the dialog to close.
 2. **Template approval** still never fails a test (same as Selenium) but the final status is an annotation in the report.
 3. **Super-admin runs in its own browser context** (Selenium re-used the same session in a 2nd tab, which replaced the user's cookies).
-4. **Reporting/audit sinks**: ExtentReports, `ReportIndexGenerator`, execution history, XLSX and Google-Sheets logging are replaced by
-   Playwright's HTML/JSON/JUnit reports (history = CI artefacts) and `test-output/execution-logs/*.csv`.
+4. **Reporting/audit sinks**: ExtentReports, `ReportIndexGenerator`, and execution history are migrated to the zero-dependency real-time SSE dashboard (`npm run dashboard` at `http://127.0.0.1:4360`), `reporters/realtime-reporter.js`, `test-output/reporting/` (with historical Selenium runs imported via `npm run history:import`), plus Playwright's HTML/JSON/JUnit reports and `test-output/execution-logs/*.csv`. XLSX and Google-Sheets sinks remain excluded to keep the repo dependency- and credential-free.
    Re-adding Sheets is a one-function change in `utils/execution-logger.js`.
 5. **WhatsApp Web** uses `launchPersistentContext` instead of killing every `chrome.exe` (`taskkill`) – safer and cross-platform.
 6. **Gmail OTP** uses an OAuth refresh token from env instead of the interactive consent flow + `tokens/StoredCredential`.

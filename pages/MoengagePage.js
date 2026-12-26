@@ -16,9 +16,9 @@ class MoengagePage extends BasePage {
     super(page);
     const x = (selector) => this.el(selector);
 
-    this.emailInput = x('#email');
-    this.passwordInput = x('#password');
-    this.loginButton = x("//button[@type='submit']");
+    this.emailInput = x("//input[@id='email'] | //input[@placeholder='Enter your work email here']");
+    this.passwordInput = x("//input[@id='password'] | //input[@placeholder='Enter your password here']");
+    this.loginButton = x("//button[normalize-space()='Login']");
     this.createNew = x("//div[@class='sidebar_main-options']//div[1]");
     this.whatsAppOption = x("//span[normalize-space()='WhatsApp']");
     this.oneTimeWhatsappOption = x("//img[@alt='whatsapp One Time']");

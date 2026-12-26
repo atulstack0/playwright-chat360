@@ -102,17 +102,19 @@ const RoomApi = {
     await assertOk(response, 'Room create API');
 
     const text = await response.text();
-    if (!text || !text.trim()) throw new Error(`API returned empty body. Status: ${response.status()}`);
-    logger.debug('Room create API Response: {}', text);
-
     let roomId = null;
-    try {
-      roomId = JSON.parse(text).entry[0].changes[0].value.roomId || null;
-    } catch (_) {
-      /* the response shape is not guaranteed – roomId is optional */
+    if (!text || !text.trim()) {
+      logger.debug('Room create API returned empty body with HTTP {} (async webhook acceptance)', response.status());
+    } else {
+      logger.debug('Room create API Response: {}', text);
+      try {
+        roomId = JSON.parse(text).entry[0].changes[0].value.roomId || null;
+      } catch (_) {
+        /* the response shape is not guaranteed – roomId is optional */
+      }
     }
     ctx.roomId = roomId;
-    logger.info('ROOM CREATED: {} (from {})', roomId, fromNumber);
+    logger.info('ROOM CREATED: {} (from {})', roomId || '(async)', fromNumber);
     return { roomId, fromNumber, messageId, status: response.status() };
   },
 
